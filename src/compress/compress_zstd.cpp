@@ -24,6 +24,33 @@
    <markus@oberhumer.com>
  */
 
+#define UPX_ZSTD_INTERFACE_ONLY 1
+#include "../src/stub/src/c/zstd_d_c.c"
+#undef UPX_ZSTD_INTERFACE_ONLY
+#if defined(_MSC_VER)
+#pragma warning(push)
+#pragma warning(disable : 4127) // W4: conditional expression is constant
+#endif
+namespace N_ZSTD_F {
+int upx_zstd_decompress(const unsigned char *, unsigned, unsigned char *, unsigned *);
+int upx_zstd_decompress_wrk(const unsigned char *, unsigned, unsigned char *, unsigned *, void *);
+int upx_zstd_content_size(const unsigned char *src, unsigned src_len, unsigned *size);
+#define UPX_ZSTD_FAST 1
+#include "../src/stub/src/c/zstd_d_c.c"
+#undef UPX_ZSTD_FAST
+} // namespace N_ZSTD_F
+namespace N_ZSTD_S {
+int upx_zstd_decompress(const unsigned char *, unsigned, unsigned char *, unsigned *);
+int upx_zstd_decompress_wrk(const unsigned char *, unsigned, unsigned char *, unsigned *, void *);
+int upx_zstd_content_size(const unsigned char *src, unsigned src_len, unsigned *size);
+#define UPX_ZSTD_FAST 0
+#include "../src/stub/src/c/zstd_d_c.c"
+#undef UPX_ZSTD_FAST
+} // namespace N_ZSTD_S
+#if defined(_MSC_VER)
+#pragma warning(pop)
+#endif
+
 #include "../util/system_headers.h"
 #if WITH_ZSTD
 #include <zstd/lib/zstd.h>
@@ -127,21 +154,42 @@ int upx_zstd_test_overlap(const upx_bytep buf, const upx_bytep tbuf, unsigned sr
                           unsigned src_len, unsigned *dst_len, int method,
                           const upx_compress_result_t *cresult) {
     assert(method == M_ZSTD);
-
-    MemBuffer b(src_off + src_len);
-    memcpy(b + src_off, buf + src_off, src_len);
-    unsigned saved_dst_len = *dst_len;
-    int r = upx_zstd_decompress(raw_index_bytes(b, src_off, src_len), src_len,
-                                raw_bytes(b, *dst_len), dst_len, method, cresult);
-    if (r != UPX_E_OK)
-        return r;
-    if (*dst_len != saved_dst_len)
-        return UPX_E_ERROR;
-    // NOTE: there is a very tiny possibility that decompression has
-    //   succeeded but the data is not restored correctly because of
-    //   in-place buffer overlapping, so we use an extra memcmp().
-    if (tbuf != nullptr && memcmp(tbuf, b, *dst_len) != 0)
-        return UPX_E_ERROR;
+    const unsigned saved_dst_len = *dst_len;
+    {
+        MemBuffer b(src_off + src_len);
+        memcpy(b + src_off, buf + src_off, src_len);
+        int r = upx_zstd_decompress(raw_index_bytes(b, src_off, src_len), src_len,
+                                    raw_bytes(b, *dst_len), dst_len, method, cresult);
+        if (r != UPX_E_OK)
+            return r;
+        if (*dst_len != saved_dst_len)
+            return UPX_E_ERROR;
+        // NOTE: there is a very tiny possibility that decompression has
+        //   succeeded but the data is not restored correctly because of
+        //   in-place buffer overlapping, so we use an extra memcmp().
+        if (tbuf != nullptr && memcmp(tbuf, b, *dst_len) != 0)
+            return UPX_E_ERROR;
+    }
+    {
+        MemBuffer b(src_off + src_len);
+        memcpy(b + src_off, buf + src_off, src_len);
+        int r = N_ZSTD_F::upx_zstd_decompress(raw_index_bytes(b, src_off, src_len), src_len,
+                                              raw_bytes(b, *dst_len), dst_len);
+        if (r != UPX_E_OK)
+            return r;
+        if (*dst_len != saved_dst_len || (tbuf != nullptr && memcmp(tbuf, b, *dst_len) != 0))
+            return UPX_E_ERROR;
+    }
+    {
+        MemBuffer b(src_off + src_len);
+        memcpy(b + src_off, buf + src_off, src_len);
+        int r = N_ZSTD_S::upx_zstd_decompress(raw_index_bytes(b, src_off, src_len), src_len,
+                                              raw_bytes(b, *dst_len), dst_len);
+        if (r != UPX_E_OK)
+            return r;
+        if (*dst_len != saved_dst_len || (tbuf != nullptr && memcmp(tbuf, b, *dst_len) != 0))
+            return UPX_E_ERROR;
+    }
     return UPX_E_OK;
 }
 
