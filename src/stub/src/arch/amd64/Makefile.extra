@@ -63,9 +63,10 @@ zstd_d_c%.S : tc_bfdname = elf64-x86-64
 
 c := tc.method-zstd.gcc
 $c  = $(tc.amd64-linux.elf.gcc)
+$c += -fPIC
 $c += -fomit-frame-pointer
 $c += -fno-unit-at-a-time
-$c += -ffunction-sections
+$c += -fno-strict-aliasing
 $c += -fwrapv
 $c += -mno-red-zone
 

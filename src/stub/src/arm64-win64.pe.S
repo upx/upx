@@ -331,6 +331,11 @@ section NRV2E
 #include "arch/arm64/v8/lzma_d.S"
 #undef NO_SYNC_CACHE
 
+section         ZSTD_F
+#include "arch/arm64/v8/zstd_d_cf.S"
+section         ZSTD_S
+#include "arch/arm64/v8/zstd_d_cs.S"
+
 // =============
 // ============= TLS callback support, part 2 (the handler)
 // =============

@@ -230,6 +230,12 @@ section         LZMA_HEAD
 section         LZMA_TAIL
                 leave
                 pop     rax
+
+section         ZSTD_F
+#include "arch/amd64/zstd_d_cf.S"
+section         ZSTD_S
+#include "arch/amd64/zstd_d_cs.S"
+
 // =============
 section         PEMAIN10
                 pop     rsi             // load vaddr
