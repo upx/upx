@@ -16,12 +16,15 @@ name: GitHub - Close stale issues
 on:
   schedule: [cron: "50 0 * * 1"] # run weekly Monday 00:50 UTC
   workflow_dispatch:
+permissions:
+  contents: read
 jobs:
   job-close-stale-issues:
     if: github.repository_owner == 'upx' && github.repository == 'upx/upx'
     name: Close stale issues
     runs-on: ubuntu-latest
     permissions:
+      contents: read
       issues: write
       pull-requests: write
     steps:

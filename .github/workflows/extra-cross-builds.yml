@@ -4,6 +4,9 @@ name: Extra Cross Builds
 
 on: [workflow_dispatch]
 
+permissions:
+  contents: read
+
 defaults: { run: { shell: bash } }
 
 env:

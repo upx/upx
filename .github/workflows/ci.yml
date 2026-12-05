@@ -8,6 +8,9 @@ name: CI
 
 on: [pull_request, push, workflow_dispatch]
 
+permissions:
+  contents: read
+
 defaults: { run: { shell: bash } }
 
 env:
