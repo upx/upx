@@ -6,6 +6,8 @@
 name: 'llvm-mingw'
 on:
   workflow_dispatch:
+permissions:
+  contents: read
 defaults: { run: { shell: bash } }
 env:
   CMAKE_REQUIRED_QUIET: 'OFF'
