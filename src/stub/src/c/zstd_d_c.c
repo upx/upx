@@ -45,8 +45,7 @@
        sequence buffer.
      - All sizes and pointer arithmetic are 32-bit (UPX handles < 4 GiB);
        64-bit integers are used only for the frame content size, the
-       optional XXH64 checksum and the fast build's bit container (the
-       size build's container is register-sized).
+       optional XXH64 checksum and the bit container.
 */
 
 /*************************************************************************
@@ -63,6 +62,13 @@
 
 #ifdef __cplusplus
 extern "C" {
+#endif
+
+/* Calling convention of the functions below: by default the target's.
+   A program that calls a Win64 stub object (built with -mabi=ms, see
+   README) from SysV code defines it as __attribute__((__ms_abi__)). */
+#ifndef UPX_ZSTD_CALL
+#define UPX_ZSTD_CALL
 #endif
 
 /* error codes, compatible with UCL_E_xxx where the meaning is the same */
@@ -84,17 +90,17 @@ extern "C" {
    written. Returns UPX_ZSTD_E_OK (0) or a negative error code.
    upx_zstd_decompress() keeps its work memory on the stack
    (about UPX_ZSTD_WRKMEM_SIZE bytes). */
-int upx_zstd_decompress(const unsigned char *src, unsigned src_len, unsigned char *dst,
-                        unsigned *dst_len);
-int upx_zstd_decompress_wrk(const unsigned char *src, unsigned src_len, unsigned char *dst,
-                            unsigned *dst_len, void *wrkmem);
+int UPX_ZSTD_CALL upx_zstd_decompress(const unsigned char *src, unsigned src_len,
+                                      unsigned char *dst, unsigned *dst_len);
+int UPX_ZSTD_CALL upx_zstd_decompress_wrk(const unsigned char *src, unsigned src_len,
+                                          unsigned char *dst, unsigned *dst_len, void *wrkmem);
 
 /* Sum of the Frame_Content_Size fields of all frames in src.
    Returns 0 on success, UPX_ZSTD_E_ERROR if a frame does not record
    its size or the input is not zstd, UPX_ZSTD_E_OUTPUT_OVERRUN if the
    total does not fit in 32 bits. Only parses headers (walks blocks).
    Not built with -DUPX_ZSTD_CONTENT_SIZE=0 (the stub build). */
-int upx_zstd_content_size(const unsigned char *src, unsigned src_len, unsigned *size);
+int UPX_ZSTD_CALL upx_zstd_content_size(const unsigned char *src, unsigned src_len, unsigned *size);
 
 #ifdef __cplusplus
 }
@@ -133,19 +139,22 @@ int upx_zstd_content_size(const unsigned char *src, unsigned src_len, unsigned *
 #endif
 #endif
 
-typedef unsigned char u8;
+typedef unsigned char byte;
 typedef unsigned short u16;
 typedef short s16;
 typedef unsigned int u32;
 typedef unsigned long long u64;
 #if defined(__UINTPTR_TYPE__)
 typedef __UINTPTR_TYPE__ uptr;
+#elif defined(_WIN64) /* LLP64: long is 32-bit */
+typedef unsigned long long uptr;
 #else
 typedef unsigned long uptr;
 #endif
 
 typedef char upx_zstd_assert_u32[sizeof(u32) == 4 ? 1 : -1];
 typedef char upx_zstd_assert_u64[sizeof(u64) == 8 ? 1 : -1];
+typedef char upx_zstd_assert_uptr[sizeof(uptr) == sizeof(void *) ? 1 : -1];
 
 #if (defined(__GNUC__) || defined(__clang__)) && !defined(__OPTIMIZE_SIZE__)
 #define INLINE static __inline__ __attribute__((__always_inline__))
@@ -221,19 +230,19 @@ typedef char upx_zstd_assert_u64[sizeof(u64) == 8 ? 1 : -1];
 typedef struct {
     u32 xbase;
     u16 next;
-    u8 nb;
-    u8 xbits;
+    byte nb;
+    byte xbits;
 } cell_t;
 
 /* Huffman table entry: the fast build keeps nbBits in the low bits, so it
    can shift by the entry itself; the size build the symbol (smaller code) */
 #if UPX_ZSTD_FAST
 #define HUF_ENTRY(sym, nb) ((nb) | (sym) << 8)
-#define HUF_SYM(e)         ((u8) ((e) >> 8))
+#define HUF_SYM(e)         ((byte) ((e) >> 8))
 #define HUF_NB(e)          ((e) &15)
 #else
 #define HUF_ENTRY(sym, nb) ((sym) | (nb) << 8)
-#define HUF_SYM(e)         ((u8) (e))
+#define HUF_SYM(e)         ((byte) (e))
 #define HUF_NB(e)          ((e) >> 8)
 #endif
 
@@ -243,49 +252,79 @@ typedef struct {
     cell_t of[1u << OF_MAX_LOG];
     cell_t ml[1u << ML_MAX_LOG];
     u32 rep[3];
-    u8 log[4]; /* LL, OF, ML, HUF */
-    u8 valid;  /* bit n: log[n] table is valid */
+    byte log[4]; /* LL, OF, ML, HUF */
+    byte valid;  /* bit n: log[n] table is valid */
 #if BMI2_DISPATCH
-    u8 bmi2; /* the CPU has BMI2: 0 no, 1 yes, 2 not asked yet */
+    byte bmi2; /* the CPU has BMI2: 0 no, 1 yes, 2 not asked yet */
 #endif
 } wrk_t;
 
 typedef char upx_zstd_assert_wrk[sizeof(wrk_t) <= UPX_ZSTD_WRKMEM_SIZE ? 1 : -1];
 
 /*************************************************************************
+// the entry points, first in the file and so (gcc: with
+// -fno-toplevel-reorder) first in .text: a stub that pastes the object
+// as a blob calls upx_zstd_decompress() at offset 0. decompress() is
+// static, so the calls to it need no relocation.
+**************************************************************************/
+
+static int decompress(const byte *src, u32 src_len, byte *dst, u32 *dst_len, wrk_t *w);
+
+int UPX_ZSTD_CALL upx_zstd_decompress(const unsigned char *src, unsigned src_len,
+                                      unsigned char *dst, unsigned *dst_len) {
+    wrk_t w;
+    return decompress(src, src_len, dst, dst_len, &w);
+}
+
+int UPX_ZSTD_CALL upx_zstd_decompress_wrk(const unsigned char *src, unsigned src_len,
+                                          unsigned char *dst, unsigned *dst_len, void *wrkmem) {
+    return decompress(src, src_len, dst, dst_len, (wrk_t *) wrkmem);
+}
+
+/*************************************************************************
 // helpers
 **************************************************************************/
 
 /* little-endian, n <= 4 bytes */
-SMALLFN u32 rdle(const u8 *p, unsigned n) {
+SMALLFN u32 rdle(const byte *p, unsigned n) {
     u32 v = 0;
     while (n--)
         v = v << 8 | p[n];
     return v;
 }
 
-INLINE u32 le16(const u8 *p) { return p[0] | (u32) p[1] << 8; }
+INLINE u32 le16(const byte *p) { return p[0] | (u32) p[1] << 8; }
 
-#if UPX_ZSTD_FAST && (defined(__GNUC__) || defined(__clang__)) && defined(__BYTE_ORDER__) &&       \
+/* __builtin_memcpy with a fixed size is expanded inline, except where
+   unaligned access is missing and the compiler gives up: gcc 4.1 calls
+   memcpy on ARMv4/v5 (UPX's arm stubs), so there the bytes are copied */
+#if (defined(__GNUC__) || defined(__clang__)) &&                                                   \
+    !(defined(__arm__) && !defined(__ARM_FEATURE_UNALIGNED))
+#define BUILTIN_MEMCPY 1
+#else
+#define BUILTIN_MEMCPY 0
+#endif
+
+#if UPX_ZSTD_FAST && BUILTIN_MEMCPY && defined(__BYTE_ORDER__) &&                                  \
     __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
 /* fast build, little-endian: one unaligned load each (compilers do not
    always merge the byte loads below, e.g. once inlined into le64) */
-INLINE u32 le32(const u8 *p) {
+INLINE u32 le32(const byte *p) {
     u32 v;
     __builtin_memcpy(&v, p, 4);
     return v;
 }
-INLINE u64 le64(const u8 *p) {
+INLINE u64 le64(const byte *p) {
     u64 v;
     __builtin_memcpy(&v, p, 8);
     return v;
 }
 #else
-INLINE u32 le32(const u8 *p) {
+INLINE u32 le32(const byte *p) {
     return p[0] | (u32) p[1] << 8 | (u32) p[2] << 16 | (u32) p[3] << 24;
 }
 #if UPX_ZSTD_FAST || UPX_ZSTD_CHECKSUM
-INLINE u64 le64(const u8 *p) { return le32(p) | (u64) le32(p + 4) << 32; }
+INLINE u64 le64(const byte *p) { return le32(p) | (u64) le32(p + 4) << 32; }
 #endif
 #endif
 
@@ -301,9 +340,54 @@ static unsigned highbit(u32 v) /* v != 0; a loop: no clz helper call */
 }
 #endif
 
-INLINE void copy8(u8 *d, const u8 *s) {
+#if UPX_ZSTD_FAST
+/* count of trailing zero bits, v != 0 (the fast Huffman decoder) */
+#ifdef __cplusplus /* this file also compiles as C++ */
+#define UPX_ZSTD_EXTERN_C extern "C"
+#else
+#define UPX_ZSTD_EXTERN_C
+#endif
 #if defined(__GNUC__) || defined(__clang__)
-    __builtin_memcpy(d, s, 8); /* fixed size: always expanded inline */
+INLINE unsigned ctz64(u64 v) { return (unsigned) __builtin_ctzll(v); }
+#elif defined(_MSC_VER) && (defined(_M_X64) || defined(_M_ARM64))
+/* MSVC Win64: the intrinsic, declared here instead of with <intrin.h> */
+UPX_ZSTD_EXTERN_C unsigned char _BitScanForward64(unsigned long *index, unsigned __int64 mask);
+#pragma intrinsic(_BitScanForward64)
+INLINE unsigned ctz64(u64 v) {
+    unsigned long r;
+    _BitScanForward64(&r, v);
+    return (unsigned) r;
+}
+#elif defined(_MSC_VER)
+UPX_ZSTD_EXTERN_C unsigned char _BitScanForward(unsigned long *index, unsigned long mask);
+#pragma intrinsic(_BitScanForward)
+INLINE unsigned ctz64(u64 v) {
+    unsigned long r;
+    if (_BitScanForward(&r, (unsigned long) v))
+        return (unsigned) r;
+    _BitScanForward(&r, (unsigned long) (v >> 32));
+    return 32 + (unsigned) r;
+}
+#else
+INLINE unsigned ctz64(u64 v) {
+    unsigned r = 0;
+    u32 w = (u32) v;
+    if (w == 0) {
+        w = (u32) (v >> 32);
+        r = 32;
+    }
+    while (!(w & 1)) {
+        w >>= 1;
+        r++;
+    }
+    return r;
+}
+#endif
+#endif
+
+INLINE void copy8(byte *d, const byte *s) {
+#if BUILTIN_MEMCPY
+    __builtin_memcpy(d, s, 8);
 #else
     unsigned i;
     for (i = 0; i < 8; i++)
@@ -312,12 +396,41 @@ INLINE void copy8(u8 *d, const u8 *s) {
 }
 
 /* forward copy, d <= s or d >= s + n (also correct for in-place use) */
-SMALLFN void copy_fwd(u8 *d, const u8 *s, u32 n) {
+SMALLFN void copy_fwd(byte *d, const byte *s, u32 n) {
     if ((uptr) s - (uptr) d >= 8 && (uptr) d - (uptr) s >= 8)
         for (; n >= 8; n -= 8, d += 8, s += 8)
             copy8(d, s);
     while (n--)
         *d++ = *s++;
+}
+
+/* a raw block: like copy_fwd, but the fast build copies 32 bytes at a
+   time while d and s are far apart (-O3 vectorizes copy_fwd's loops,
+   -O2 does not). Not in copy_fwd itself: the check would cost the many
+   short literal copies. */
+INLINE void copy_raw(byte *d, const byte *s, u32 n) {
+#if UPX_ZSTD_FAST && BUILTIN_MEMCPY
+    if ((uptr) s - (uptr) d >= 32 && (uptr) d - (uptr) s >= 32)
+        for (; n >= 32; n -= 32, d += 32, s += 32) {
+            __builtin_memcpy(d, s, 16);
+            __builtin_memcpy(d + 16, s + 16, 16);
+        }
+#endif
+    copy_fwd(d, s, n);
+}
+
+/* n copies of c (RLE blocks and literals) */
+INLINE void fill(byte *d, byte c, u32 n) {
+#if UPX_ZSTD_FAST
+    /* 16 at a time without the vectorizer (and without memset) */
+    u64 v = c * 0x0101010101010101ull;
+    for (; n >= 16; n -= 16, d += 16) {
+        copy8(d, (const byte *) &v);
+        copy8(d + 8, (const byte *) &v);
+    }
+#endif
+    while (n--)
+        *d++ = c;
 }
 
 #if UPX_ZSTD_FAST
@@ -326,9 +439,9 @@ SMALLFN void copy_fwd(u8 *d, const u8 *s, u32 n) {
    Most literal runs and matches are short: the first 16 bytes need no
    loop. */
 /* 16 bytes through a temporary: correct for any overlap */
-INLINE void copy16(u8 *d, const u8 *s) {
-#if defined(__GNUC__) || defined(__clang__)
-    u8 t[16];
+INLINE void copy16(byte *d, const byte *s) {
+#if BUILTIN_MEMCPY
+    byte t[16];
     __builtin_memcpy(t, s, 16);
     __builtin_memcpy(d, t, 16);
 #else
@@ -338,8 +451,8 @@ INLINE void copy16(u8 *d, const u8 *s) {
 }
 
 /* like copy_wild, for d and s at least 16 apart (d + 16 <= s or s + 16 <= d) */
-INLINE void copy_wild16(u8 *d, const u8 *s, u32 n) {
-    u8 *e = d + n;
+INLINE void copy_wild16(byte *d, const byte *s, u32 n) {
+    byte *e = d + n;
     copy16(d, s);
     if (n > 16) {
         d += 16;
@@ -352,8 +465,8 @@ INLINE void copy_wild16(u8 *d, const u8 *s, u32 n) {
     }
 }
 
-INLINE void copy_wild(u8 *d, const u8 *s, u32 n) {
-    u8 *e = d + n;
+INLINE void copy_wild(byte *d, const byte *s, u32 n) {
+    byte *e = d + n;
     copy8(d, s);
     copy8(d + 8, s + 8);
     if (n > 16) {
@@ -369,8 +482,8 @@ INLINE void copy_wild(u8 *d, const u8 *s, u32 n) {
 }
 
 /* match of ml bytes at distance off >= 1; may write up to 15 bytes past */
-INLINE void copy_match_wild(u8 *op, u32 off, u32 ml) {
-    const u8 *m = op - off;
+INLINE void copy_match_wild(byte *op, u32 off, u32 ml) {
+    const byte *m = op - off;
     if (off >= 16)
         copy_wild16(op, m, ml);
     else if (off >= 8)
@@ -396,24 +509,26 @@ INLINE void copy_match_wild(u8 *op, u32 off, u32 ml) {
 // backward bit stream (FSE, Huffman); bits are read from the end
 **************************************************************************/
 
-/* The size build uses a register-sized container (no multi-word shifts
-   on 32-bit targets) and refills inside every read; reads are then
-   limited to BC_BITS - 8 bits (24 on 32-bit targets). The fast build
-   uses 64 bits and refills explicitly (FILL), 32 bits at a time. */
-#if UPX_ZSTD_FAST
+/* A 64-bit container in both builds. The size build refills inside
+   every read, byte by byte to >= 56 bits; the fast build refills
+   explicitly (FILL), 32 bits at a time. In place, the margin a stream
+   needs depends on when its bytes are read: with the same container on
+   every target, a margin found on a 64-bit host is also safe for a
+   32-bit stub (with a register-sized one, i386 needed up to 579 B more
+   and could return wrong output). */
 typedef u64 bc_t;
+#if UPX_ZSTD_FAST
 #define FILL(b) br_fill(b)
 #else
-typedef uptr bc_t;
 #define FILL(b) ((void) 0)
 #endif
-#define BC_BITS ((int) sizeof(bc_t) * 8)
+#define BC_BITS 64
 
 typedef struct {
-    bc_t c;      /* container: the low n bits are the unread ones */
-    int n;       /* may go negative when reading past the start */
-    const u8 *p; /* next byte to load is p[-1] */
-    const u8 *s; /* start of the stream */
+    bc_t c;        /* container: the low n bits are the unread ones */
+    int n;         /* may go negative when reading past the start */
+    const byte *p; /* next byte to load is p[-1] */
+    const byte *s; /* start of the stream */
 } br_t;
 
 /* afterwards n >= BC_BITS - 8 unless the stream is exhausted */
@@ -432,10 +547,39 @@ SMALLFN void br_fill(br_t *b) {
     }
 }
 
+#if UPX_ZSTD_FAST
+/* the size build's refill, byte by byte to >= 56 bits: in place, where
+   the fast build must read no byte later than the size build does */
+SMALLFN void br_fill_bytes(br_t *b) {
+    while (b->n < BC_BITS - 8 && b->p > b->s) {
+        b->c = (b->c << 8) | *--b->p;
+        b->n += 8;
+    }
+}
+#endif
+
 /* peek k <= 31 bits; bits beyond the start of the stream read as 0 */
 INLINE u32 br_look(const br_t *b, unsigned k) {
     int n = b->n - (int) k;
     u32 v;
+#if !UPX_ZSTD_FAST && !defined(__i386__) && !defined(_M_IX86)
+    if (sizeof(void *) == 4) {
+        /* the size build on 32-bit targets other than x86, in 32-bit
+           halves: at -Os gcc may turn a 64-bit shift by a variable count
+           into a call to a libgcc helper (__lshrdi3 on MIPS), which a
+           stub cannot link */
+        u32 lo = (u32) b->c, hi = (u32) (b->c >> 32);
+        if (n >= 32)
+            v = hi >> (n - 32);
+        else if (n > 0)
+            v = lo >> n | hi << (32 - n);
+        else if (n > -32)
+            v = lo << -n;
+        else
+            v = 0;
+        return v & ((1u << k) - 1);
+    }
+#endif
     if (n >= 0)
         v = (u32) (b->c >> n);
     else if (n > -32)
@@ -451,7 +595,7 @@ INLINE void br_skip(br_t *b, unsigned k) {
         b->n = -64;
 }
 
-/* fast build: k <= 31 bits, the caller refills; size build: k <= 24 */
+/* k <= 31 bits; the fast build: the caller refills */
 SMALLFN u32 br_read(br_t *b, unsigned k) {
     u32 v;
 #if !UPX_ZSTD_FAST
@@ -462,21 +606,10 @@ SMALLFN u32 br_read(br_t *b, unsigned k) {
     return v;
 }
 
-/* k <= 31 bits (offset extra bits) */
-INLINE u32 br_read_long(br_t *b, unsigned k) {
-#if !UPX_ZSTD_FAST
-    if (BC_BITS < 64 && k > 24) {
-        u32 hi = br_read(b, k - 24);
-        return hi << 24 | br_read(b, 24);
-    }
-#endif
-    return br_read(b, k);
-}
-
 INLINE int br_done(const br_t *b) { return b->n == 0 && b->p == b->s; }
 
-static int br_init(br_t *b, const u8 *src, u32 size) {
-    u8 last;
+static int br_init(br_t *b, const byte *src, u32 size) {
+    byte last;
     if (size == 0)
         return E_INPUT;
     last = src[size - 1];
@@ -508,7 +641,7 @@ static int br_init(br_t *b, const u8 *src, u32 size) {
 #endif
 
 /* read k <= 16 bits at bit position pos of a little-endian stream */
-static u32 fwd_bits(const u8 *src, u32 size, u32 pos, unsigned k) {
+static u32 fwd_bits(const byte *src, u32 size, u32 pos, unsigned k) {
     u32 i = pos >> 3, v = 0;
     unsigned j;
     for (j = 0; j < 4; j++)
@@ -518,7 +651,7 @@ static u32 fwd_bits(const u8 *src, u32 size, u32 pos, unsigned k) {
 }
 
 /* FSE_Table_Description -> normalized counts */
-static int fse_read_ncount(const u8 *src, u32 size, s16 *norm, unsigned *maxsym, unsigned *plog,
+static int fse_read_ncount(const byte *src, u32 size, s16 *norm, unsigned *maxsym, unsigned *plog,
                            unsigned maxlog, u32 *used) {
     u32 pos = 4;
     int remaining, threshold, nbits;
@@ -608,7 +741,7 @@ static int fse_build(cell_t *t, const s16 *norm, unsigned maxsym, unsigned log) 
     for (i = 0; i < size; i++) {
         u32 x = next[t[i].xbase]++;
         unsigned nb = log - highbit(x);
-        t[i].nb = (u8) nb;
+        t[i].nb = (byte) nb;
         t[i].next = (u16) ((x << nb) - size);
     }
     return E_OK;
@@ -635,7 +768,7 @@ static NOINLINE unsigned unpack_norm(s16 *norm, u32 a, u32 b, u32 c) {
 static NOINLINE void code_info(unsigned kind, u32 s, cell_t *c) {
     u32 first = 16, base = 16, lim = 9, bits = 0, i;
     if (kind == 1) {
-        c->xbits = (u8) s;
+        c->xbits = (byte) s;
         c->xbase = 1u << s;
         return;
     }
@@ -650,7 +783,7 @@ static NOINLINE void code_info(unsigned kind, u32 s, cell_t *c) {
                 break;
             base += 1u << bits;
         }
-    c->xbits = (u8) bits;
+    c->xbits = (byte) bits;
     c->xbase = base;
 }
 #endif
@@ -663,7 +796,7 @@ static void code_infos(unsigned kind, unsigned maxsym, cell_t *c) {
         first = 32, base = 35, lim = 11;
     for (s = 0; s <= maxsym; s++) {
         if (kind == 1) {
-            c[s].xbits = (u8) s;
+            c[s].xbits = (byte) s;
             c[s].xbase = 1u << s;
             continue;
         }
@@ -675,15 +808,15 @@ static void code_infos(unsigned kind, unsigned maxsym, cell_t *c) {
         if (s > first)
             base += 1u << bits;
         bits = s - first < 4 ? 1 : s - first < lim ? (s - first) >> 1 : s - first - (lim >> 1) + 1;
-        c[s].xbits = (u8) bits;
+        c[s].xbits = (byte) bits;
         c[s].xbase = base;
     }
 }
 #endif
 
 /* set up the LL/OF/ML decoding table for one block */
-static NOINLINE int seq_table(wrk_t *w, unsigned kind, unsigned mode, const u8 **pip,
-                              const u8 *iend) {
+static NOINLINE int seq_table(wrk_t *w, unsigned kind, unsigned mode, const byte **pip,
+                              const byte *iend) {
     cell_t *t = kind == 0 ? w->ll : kind == 1 ? w->of : w->ml;
     unsigned maxsym = kind == 0 ? LL_MAX_SYM : kind == 1 ? OF_MAX_SYM : ML_MAX_SYM;
     unsigned log, i;
@@ -732,8 +865,8 @@ static NOINLINE int seq_table(wrk_t *w, unsigned kind, unsigned mode, const u8 *
     for (i = 0; i < (1u << log); i++)
         code_info(kind, t[i].xbase, &t[i]);
 #endif
-    w->log[kind] = (u8) log;
-    w->valid |= (u8) (1u << kind);
+    w->log[kind] = (byte) log;
+    w->valid |= (byte) (1u << kind);
     return E_OK;
 }
 
@@ -741,8 +874,8 @@ static NOINLINE int seq_table(wrk_t *w, unsigned kind, unsigned mode, const u8 *
 // Huffman tree description
 **************************************************************************/
 
-static NOINLINE int huf_read(wrk_t *w, const u8 *src, u32 size, u32 *used) {
-    u8 wt[256];
+static NOINLINE int huf_read(wrk_t *w, const byte *src, u32 size, u32 *used) {
+    byte wt[256];
     u32 rank[16], total = 0, rest, n = 0, i;
     unsigned hb, maxbits, lastw;
 
@@ -770,12 +903,12 @@ static NOINLINE int huf_read(wrk_t *w, const u8 *src, u32 size, u32 *used) {
             u32 x = s1;
             if (n >= 254)
                 return E_ERROR;
-            wt[n++] = (u8) t[x].xbase;
+            wt[n++] = (byte) t[x].xbase;
             s1 = s2;
             s2 = t[x].next + br_read(&b, t[x].nb);
             FILL(&b);
             if (b.n < 0) {
-                wt[n++] = (u8) t[s1].xbase;
+                wt[n++] = (byte) t[s1].xbase;
                 break;
             }
         }
@@ -785,7 +918,7 @@ static NOINLINE int huf_read(wrk_t *w, const u8 *src, u32 size, u32 *used) {
         if (1 + (n + 1) / 2 > size)
             return E_INPUT;
         for (i = 0; i < n; i++)
-            wt[i] = (u8) ((i & 1) ? src[1 + i / 2] & 15 : src[1 + i / 2] >> 4);
+            wt[i] = (byte) ((i & 1) ? src[1 + i / 2] & 15 : src[1 + i / 2] >> 4);
         *used = 1 + (n + 1) / 2;
     }
 
@@ -807,7 +940,7 @@ static NOINLINE int huf_read(wrk_t *w, const u8 *src, u32 size, u32 *used) {
     if (rest & (rest - 1))
         return E_ERROR;
     lastw = highbit(rest) + 1;
-    wt[n++] = (u8) lastw;
+    wt[n++] = (byte) lastw;
     rank[lastw]++;
     if (rank[1] < 2 || (rank[1] & 1))
         return E_ERROR;
@@ -846,9 +979,10 @@ static NOINLINE int huf_read(wrk_t *w, const u8 *src, u32 size, u32 *used) {
    place, output may overwrite consumed input, and the exact decoder's
    read timing is what UPX's overlap test measures; reading at different
    times (even earlier, but then fewer bits ahead) changes what is safe. */
-static NOINLINE void huf_stream(const u16 *huf, unsigned log, br_t *pb, u8 *op, u32 k, int fast) {
-    br_t b = *pb;
+static NOINLINE void huf_stream(const u16 *huf, unsigned log, br_t *pb, byte *op, u32 k, int fast) {
 #if UPX_ZSTD_FAST
+    br_t b = *pb; /* a local copy, kept in registers */
+#define HUF_BR (&b)
     /* away from the stream start a refill gives >= 32 bits, enough for
        two symbols of <= 11 bits: no zero-padding logic needed */
     u32 mask = (1u << log) - 1;
@@ -864,9 +998,10 @@ static NOINLINE void huf_stream(const u16 *huf, unsigned log, br_t *pb, u8 *op, 
         k -= 4;
     }
     /* lazy (in place): refill before every symbol, branchless, to >= 57
-       bits: never later than the exact decoder's refills (>= 56 bits), so
-       no input byte is read after the output may have overwritten it */
-    while (!fast && k && b.n >= 0 && b.p - b.s >= 8) {
+       bits: never later than the exact decoder's refills (>= 56 bits).
+       The refill reloads up to 8 bytes it already holds: only while all
+       of them lie at or above op, where the output has not written yet. */
+    while (!fast && k && b.n >= 0 && b.p - b.s >= 8 && (uptr) b.p >= (uptr) op + 8) {
         unsigned m = (unsigned) (64 - b.n) >> 3;
         u32 e;
         b.p -= m;
@@ -878,16 +1013,33 @@ static NOINLINE void huf_stream(const u16 *huf, unsigned log, br_t *pb, u8 *op, 
         k--;
     }
 #else
+    /* a local copy too, field by field: gcc 3.4 copies a 20-byte struct
+       on i386 with a call to memcpy. Reading through pb instead is about
+       100 B smaller but 20% slower on Huffman literals: each output
+       byte store might change *pb, so gcc reloads it. */
+    br_t bl;
+#define HUF_BR (&bl)
+    bl.c = pb->c, bl.n = pb->n, bl.p = pb->p, bl.s = pb->s;
     (void) fast;
 #endif
     while (k--) {
         u32 e;
-        br_fill(&b);
-        e = huf[br_look(&b, log)];
+#if UPX_ZSTD_FAST
+        if (!fast) /* lazy: like the exact decoder, never a byte later */
+            br_fill_bytes(HUF_BR);
+        else
+#endif
+            br_fill(HUF_BR);
+        e = huf[br_look(HUF_BR, log)];
         *op++ = HUF_SYM(e);
-        br_skip(&b, HUF_NB(e));
+        br_skip(HUF_BR, HUF_NB(e));
     }
+#if UPX_ZSTD_FAST
     *pb = b;
+#else
+    pb->c = bl.c, pb->n = bl.n, pb->p = bl.p, pb->s = bl.s;
+#endif
+#undef HUF_BR
 }
 
 /*************************************************************************
@@ -896,20 +1048,20 @@ static NOINLINE void huf_stream(const u16 *huf, unsigned log, br_t *pb, u8 *op, 
 
 typedef struct {
     br_t b;        /* current Huffman stream */
-    const u8 *p;   /* raw literals, or start of the next Huffman stream */
+    const byte *p; /* raw literals, or start of the next Huffman stream */
     u32 left;      /* literals not yet consumed */
     u32 sleft;     /* literals left in the current Huffman stream */
     u32 ssize[4];  /* compressed sizes of the Huffman streams */
     u32 scount[4]; /* literals in each Huffman stream */
-    u8 type, rle, ns, cur;
+    byte type, rle, ns, cur;
 } lit_t;
 
-static NOINLINE int lit_init(wrk_t *w, lit_t *L, const u8 *src, u32 size, u32 *used) {
+static NOINLINE int lit_init(wrk_t *w, lit_t *L, const byte *src, u32 size, u32 *used) {
     u32 b0, sf, hs, regen;
     if (size < 1)
         return E_INPUT;
     b0 = src[0];
-    L->type = (u8) (b0 & 3);
+    L->type = (byte) (b0 & 3);
     sf = (b0 >> 2) & 3;
     if (L->type <= 1) { /* raw or RLE */
         hs = (sf & 1) ? 2 + (sf >> 1) : 1;
@@ -973,18 +1125,23 @@ static NOINLINE int lit_init(wrk_t *w, lit_t *L, const u8 *src, u32 size, u32 *u
     return E_OK;
 }
 
-static int lit_copy(const wrk_t *w, lit_t *L, u8 *op, u32 n) {
+static int lit_copy(const wrk_t *w, lit_t *L, byte *op, u32 n) {
     if (n > L->left)
         return E_ERROR;
     L->left -= n;
     if (L->type == 0) {
-        copy_fwd(op, L->p, n);
+#if UPX_ZSTD_FAST
+        /* literals decoded ahead may already be where they belong (a
+           block of literals only, or the last ones): copy_fwd would
+           move them onto themselves a byte at a time */
+        if (op != L->p)
+#endif
+            copy_fwd(op, L->p, n);
         L->p += n;
         return E_OK;
     }
     if (L->type == 1) {
-        while (n--)
-            *op++ = L->rle;
+        fill(op, L->rle, n);
         return E_OK;
     }
     while (n) {
@@ -1013,12 +1170,12 @@ static int lit_copy(const wrk_t *w, lit_t *L, u8 *op, u32 n) {
 #if UPX_ZSTD_FAST
 /* decode all Huffman literals to out[0 .. L->left-1], the four streams
    interleaved; afterwards the literals look like raw ones */
-INLINE int lit_decode_all_t(const wrk_t *w, lit_t *L, u8 *out) {
+INLINE int lit_decode_all_t(const wrk_t *w, lit_t *L, byte *out) {
     const u16 *huf = w->huf;
     unsigned log = w->log[3], j;
     u32 mask = (1u << log) - 1, done = 0;
     br_t b[4];
-    const u8 *p = L->p;
+    const byte *p = L->p;
 
     for (j = 0; j < L->ns; j++) {
         CHECK(br_init(&b[j], p, L->ssize[j]));
@@ -1034,8 +1191,8 @@ INLINE int lit_decode_all_t(const wrk_t *w, lit_t *L, u8 *out) {
            a constant shift. */
         u32 seg = L->scount[0], lim = L->scount[3];
         unsigned k;
-        u8 *o0 = out, *o1 = out + seg, *o2 = o1 + seg, *o3 = o2 + seg;
-        const u8 *q0, *q1, *q2, *q3;
+        byte *o0 = out, *o1 = out + seg, *o2 = o1 + seg, *o3 = o2 + seg;
+        const byte *q0, *q1, *q2, *q3;
         u64 c0, c1, c2, c3;
         (void) mask;
 #define HUF_INIT(j)                                                                                \
@@ -1044,7 +1201,7 @@ INLINE int lit_decode_all_t(const wrk_t *w, lit_t *L, u8 *out) {
     c##j = (le64(q##j) | 1) << (8 * k - (unsigned) b[j].n)
 #define HUF_LOAD(j)                                                                                \
     do {                                                                                           \
-        unsigned z_ = (unsigned) __builtin_ctzll(c##j);                                            \
+        unsigned z_ = ctz64(c##j);                                                                 \
         q##j -= z_ >> 3;                                                                           \
         c##j = (le64(q##j) | 1) << (z_ & 7);                                                       \
     } while (0)
@@ -1059,7 +1216,7 @@ INLINE int lit_decode_all_t(const wrk_t *w, lit_t *L, u8 *out) {
     HUF_DEC(1, i);                                                                                 \
     HUF_DEC(2, i);                                                                                 \
     HUF_DEC(3, i)
-#define HUF_DONE(j) b[j].p = q##j, b[j].c = le64(q##j), b[j].n = 64 - __builtin_ctzll(c##j)
+#define HUF_DONE(j) b[j].p = q##j, b[j].c = le64(q##j), b[j].n = 64 - (int) ctz64(c##j)
         HUF_INIT(0);
         HUF_INIT(1);
         HUF_INIT(2);
@@ -1098,11 +1255,11 @@ INLINE int lit_decode_all_t(const wrk_t *w, lit_t *L, u8 *out) {
         HUF_DONE(1);
         HUF_DONE(2);
         HUF_DONE(3);
+#undef HUF_DEC
+#undef HUF_DONE
 #undef HUF_INIT
 #undef HUF_LOAD
-#undef HUF_DEC
 #undef HUF_SYM4
-#undef HUF_DONE
     }
     for (j = 0; j < L->ns; j++) {
         huf_stream(huf, log, &b[j], out + j * L->scount[0] + done, L->scount[j] - done, 1);
@@ -1119,11 +1276,11 @@ INLINE int lit_decode_all_t(const wrk_t *w, lit_t *L, u8 *out) {
 __attribute__((__noinline__))
 #endif
 static int
-lit_decode_all(const wrk_t *w, lit_t *L, u8 *out) {
+lit_decode_all(const wrk_t *w, lit_t *L, byte *out) {
     return lit_decode_all_t(w, L, out);
 }
 #if BMI2_DISPATCH
-static BMI2_TARGET int lit_decode_all_bmi2(const wrk_t *w, lit_t *L, u8 *out) {
+static BMI2_TARGET int lit_decode_all_bmi2(const wrk_t *w, lit_t *L, byte *out) {
     return lit_decode_all_t(w, L, out);
 }
 #endif
@@ -1134,27 +1291,29 @@ static BMI2_TARGET int lit_decode_all_bmi2(const wrk_t *w, lit_t *L, u8 *out) {
 **************************************************************************/
 
 /* maxout: upper bound of this block's output (frame content size or
-   BLOCK_MAX); inplace: src lies inside dst */
-#if BMI2_DISPATCH
-INLINE int decode_block_t(int bmi2, wrk_t *w, const u8 *ip, u32 size, u8 *fstart, u8 **pop,
-                          u8 *oend, u32 maxout, int inplace, const u8 *src_end) {
+   BLOCK_MAX); inplace: src lies inside dst. The fast build has one
+   instance per constant bmi2 and safe (see decode_block_safe). */
+#if UPX_ZSTD_FAST
+INLINE int decode_block_t(int bmi2, int safe, wrk_t *w, const byte *ip, u32 size, byte *fstart,
+                          byte **pop, byte *oend, u32 maxout, int inplace, const byte *src_end) {
 #else
-static NOINLINE int decode_block(wrk_t *w, const u8 *ip, u32 size, u8 *fstart, u8 **pop, u8 *oend,
-                                 u32 maxout, int inplace, const u8 *src_end) {
+static NOINLINE int decode_block(wrk_t *w, const byte *ip, u32 size, byte *fstart, byte **pop,
+                                 byte *oend, u32 maxout, int inplace, const byte *src_end) {
 #endif
-    const u8 *iend = ip + size;
-    u8 *op = *pop;
+    const byte *iend = ip + size;
+    byte *op = *pop;
     lit_t L;
     u32 used, nseq, modes;
 #if UPX_ZSTD_FAST
     /* Never write at or above wlimit: the end of dst, or for in-place
        decompression the start of this block, which is still to be read.
        litend bounds over-reads of the literals. */
-    u8 *wlimit = oend;
-    const u8 *litend = src_end;
+    byte *wlimit = oend;
+    const byte *litend = src_end;
     int buffered = 0, overflow = E_ERROR;
+    (void) bmi2; /* used only with BMI2_DISPATCH */
     if (inplace)
-        wlimit = (uptr) ip > (uptr) op && (uptr) ip < (uptr) oend ? (u8 *) (uptr) ip : op;
+        wlimit = (uptr) ip > (uptr) op && (uptr) ip < (uptr) oend ? (byte *) (uptr) ip : op;
 #else
     (void) maxout, (void) inplace, (void) src_end;
 #endif
@@ -1231,6 +1390,9 @@ static NOINLINE int decode_block(wrk_t *w, const u8 *ip, u32 size, u8 *fstart, u
         /* x86 without BMI2: a mask needs a shift through cl, a load from
            this table is cheaper (no static data: filled per block) */
         u32 bmask[32], i_;
+        /* safe: the branchless refills need 24 bytes, and once the
+           output comes near the bitstream, they are not used again */
+        uptr fast_br;
         if (!SEQ_BZHI)
             for (i_ = 0; i_ < 32; i_++)
                 bmask[i_] = (1u << i_) - 1;
@@ -1246,6 +1408,9 @@ static NOINLINE int decode_block(wrk_t *w, const u8 *ip, u32 size, u8 *fstart, u
         tll = w->ll, tof = w->of, tml = w->ml;
 
         CHECK(br_init(&b, ip, (u32) (iend - ip)));
+#if UPX_ZSTD_FAST
+        fast_br = (uptr) b.s + 24;
+#endif
         sll = br_read(&b, w->log[0]);
         sof = br_read(&b, w->log[1]);
         sml = br_read(&b, w->log[2]);
@@ -1253,7 +1418,7 @@ static NOINLINE int decode_block(wrk_t *w, const u8 *ip, u32 size, u8 *fstart, u
             const cell_t *cl = tll + sll, *co = tof + sof, *cm = tml + sml;
             u32 off, ll, ml;
 #if UPX_ZSTD_FAST
-            if (b.p - b.s >= 24) {
+            if (safe ? (uptr) b.p >= fast_br : b.p - b.s >= 24) {
                 /* Branchless refills: step back the whole bytes consumed
                    (<= 8) and load the 8 bytes there; afterwards n >= 57.
                    Refill again only if the extra bits (<= 31 + 16 + 16)
@@ -1282,13 +1447,13 @@ static NOINLINE int decode_block(wrk_t *w, const u8 *ip, u32 size, u8 *fstart, u
                     sof = co->next + SEQ_READ(co->nb);
                 }
 #undef SEQ_FILL
-#undef SEQ_READ
 #undef SEQ_MASK
+#undef SEQ_READ
             } else
 #endif
             {
                 FILL(&b);
-                off = co->xbase + br_read_long(&b, co->xbits);
+                off = co->xbase + br_read(&b, co->xbits);
                 FILL(&b);
                 ml = cm->xbase + br_read(&b, cm->xbits);
                 ll = cl->xbase + br_read(&b, cl->xbits);
@@ -1349,6 +1514,24 @@ static NOINLINE int decode_block(wrk_t *w, const u8 *ip, u32 size, u8 *fstart, u
                 }
             }
 #endif
+#if UPX_ZSTD_FAST
+            /* In place, the output may overwrite bitstream bytes once they
+               are read. The exact decoder refills byte by byte to >= 56
+               bits before every read; the reads above refill later (FILL
+               below 32 bits) and reload bytes already held (SEQ_FILL), so
+               they could read a byte after the output overwrote it. The
+               writes above stay below the block start, below the whole
+               bitstream. Writes that stay 8 bytes below the next byte to
+               read cannot touch a byte still to be read either: the exact
+               decoder holds less than 8 bytes more, and it reads every
+               later byte after these writes too. Otherwise, from here on,
+               load bytes no later than the exact decoder and never reload:
+               before every such sequence's writes, refill as it does. */
+            if (safe && (fast_br == ~(uptr) 0 || (uptr) op + ll + ml + 8 > (uptr) b.p)) {
+                fast_br = ~(uptr) 0;
+                br_fill_bytes(&b);
+            }
+#endif
             if (ll) {
                 if (ll > (u32) (oend - op))
                     return E_OUTPUT;
@@ -1407,14 +1590,32 @@ static NOINLINE int decode_block(wrk_t *w, const u8 *ip, u32 size, u8 *fstart, u
     return E_OK;
 }
 
+#if UPX_ZSTD_FAST
 #if BMI2_DISPATCH
-static int decode_block(wrk_t *w, const u8 *ip, u32 size, u8 *fstart, u8 **pop, u8 *oend,
-                        u32 maxout, int inplace, const u8 *src_end) {
-    return decode_block_t(0, w, ip, size, fstart, pop, oend, maxout, inplace, src_end);
+static int
+#else
+static NOINLINE int
+#endif
+decode_block(wrk_t *w, const byte *ip, u32 size, byte *fstart, byte **pop, byte *oend, u32 maxout,
+             int inplace, const byte *src_end) {
+    return decode_block_t(0, 0, w, ip, size, fstart, pop, oend, maxout, inplace, src_end);
 }
-static BMI2_TARGET int decode_block_bmi2(wrk_t *w, const u8 *ip, u32 size, u8 *fstart, u8 **pop,
-                                         u8 *oend, u32 maxout, int inplace, const u8 *src_end) {
-    return decode_block_t(1, w, ip, size, fstart, pop, oend, maxout, inplace, src_end);
+
+/* in place, for a block whose output may reach its own input: reads the
+   sequence bitstream no later than the exact decoder once the output
+   comes near it. Its own instance: the checks in the sequence loop cost
+   the others about 10% on Huffman-coded literals. */
+static NOINLINE int decode_block_safe(wrk_t *w, const byte *ip, u32 size, byte *fstart, byte **pop,
+                                      byte *oend, u32 maxout, const byte *src_end) {
+    return decode_block_t(0, 1, w, ip, size, fstart, pop, oend, maxout, 1, src_end);
+}
+#endif
+
+#if BMI2_DISPATCH
+static BMI2_TARGET int decode_block_bmi2(wrk_t *w, const byte *ip, u32 size, byte *fstart,
+                                         byte **pop, byte *oend, u32 maxout, int inplace,
+                                         const byte *src_end) {
+    return decode_block_t(1, 0, w, ip, size, fstart, pop, oend, maxout, inplace, src_end);
 }
 
 /* CPUID.(EAX=7,ECX=0):EBX bit 8; GPRs only, so no OS support is needed */
@@ -1446,8 +1647,8 @@ static u64 xxh_round(u64 acc, u64 in) {
 }
 static u64 xxh_merge(u64 h, u64 v) { return (h ^ xxh_round(0, v)) * P1 + P4; }
 
-static u32 xxh64_low32(const u8 *p, u32 len) {
-    const u8 *e = p + len;
+static u32 xxh64_low32(const byte *p, u32 len) {
+    const byte *e = p + len;
     u64 h;
     if (len >= 32) {
         u64 v1 = P1 + P2, v2 = P2, v3 = 0, v4 = 0 - P1;
@@ -1491,7 +1692,7 @@ static u32 xxh64_low32(const u8 *p, u32 len) {
 #define SKIP_MAGIC 0x184D2A50u
 
 /* parse a frame header; returns the header size in *hsize */
-static int frame_header(const u8 *ip, u32 avail, u32 *hsize, u64 *fcs, unsigned *flags) {
+static int frame_header(const byte *ip, u32 avail, u32 *hsize, u64 *fcs, unsigned *flags) {
     u32 fhd, n = 5, fcs_size, did_size;
     if (avail < 5)
         return E_INPUT;
@@ -1520,10 +1721,10 @@ static int frame_header(const u8 *ip, u32 avail, u32 *hsize, u64 *fcs, unsigned 
     return E_OK;
 }
 
-static NOINLINE int decode_frame(wrk_t *w, const u8 **pip, const u8 *iend, u8 **pop, u8 *oend,
-                                 int inplace) {
-    const u8 *ip = *pip;
-    u8 *fstart = *pop, *op = fstart;
+static NOINLINE int decode_frame(wrk_t *w, const byte **pip, const byte *iend, byte **pop,
+                                 byte *oend, int inplace) {
+    const byte *ip = *pip;
+    byte *fstart = *pop, *op = fstart;
     u32 hsize;
     u64 fcs;
     unsigned flags, last = 0;
@@ -1563,8 +1764,8 @@ static NOINLINE int decode_frame(wrk_t *w, const u8 **pip, const u8 *iend, u8 **
                 return E_INPUT;
             if (bsize > (u32) (oend - op))
                 return E_OUTPUT;
-            while (bsize--)
-                *op++ = *ip;
+            fill(op, *ip, bsize);
+            op += bsize;
             ip++;
             continue;
         }
@@ -1573,21 +1774,30 @@ static NOINLINE int decode_frame(wrk_t *w, const u8 **pip, const u8 *iend, u8 **
         if (type == 0) { /* raw */
             if (bsize > (u32) (oend - op))
                 return E_OUTPUT;
-            copy_fwd(op, ip, bsize);
+            copy_raw(op, ip, bsize);
             op += bsize;
         } else {
             u32 maxout = BLOCK_MAX;
             if ((flags & 1) && fcs - (u64) (op - fstart) < maxout)
                 maxout = (u32) (fcs - (u64) (op - fstart));
             int r;
+#if UPX_ZSTD_FAST
+            if (inplace && (uptr) ip < (uptr) op + maxout + 8) {
+                /* in place, this block's output may reach its input */
+                r = decode_block_safe(w, ip, bsize, fstart, &op, oend, maxout, iend);
+            } else {
 #if BMI2_DISPATCH
-            if (w->bmi2 == 2) /* cpuid only once a block needs it */
-                w->bmi2 = (u8) cpu_has_bmi2();
-            if (w->bmi2)
-                r = decode_block_bmi2(w, ip, bsize, fstart, &op, oend, maxout, inplace, iend);
-            else
+                if (w->bmi2 == 2) /* cpuid only once a block needs it */
+                    w->bmi2 = (byte) cpu_has_bmi2();
+                if (w->bmi2)
+                    r = decode_block_bmi2(w, ip, bsize, fstart, &op, oend, maxout, inplace, iend);
+                else
 #endif
-                r = decode_block(w, ip, bsize, fstart, &op, oend, maxout, inplace, iend);
+                    r = decode_block(w, ip, bsize, fstart, &op, oend, maxout, inplace, iend);
+            }
+#else
+            r = decode_block(w, ip, bsize, fstart, &op, oend, maxout, inplace, iend);
+#endif
             if (r != E_OK) {
                 *pop = op;
                 return r;
@@ -1615,10 +1825,9 @@ static NOINLINE int decode_frame(wrk_t *w, const u8 **pip, const u8 *iend, u8 **
 // API
 **************************************************************************/
 
-/* static, so that the two entry points need no relocation between them */
-static int decompress(const u8 *src, u32 src_len, u8 *dst, u32 *dst_len, wrk_t *w) {
-    const u8 *ip = src, *iend = src + src_len;
-    u8 *op = dst, *oend = dst + *dst_len;
+static int decompress(const byte *src, u32 src_len, byte *dst, u32 *dst_len, wrk_t *w) {
+    const byte *ip = src, *iend = src + src_len;
+    byte *op = dst, *oend = dst + *dst_len;
     int r = src_len ? E_OK : E_INPUT;
     /* src overlaps dst: UPX style in-place decompression */
     int inplace = (uptr) iend > (uptr) dst && (uptr) src < (uptr) oend;
@@ -1631,20 +1840,10 @@ static int decompress(const u8 *src, u32 src_len, u8 *dst, u32 *dst_len, wrk_t *
     return r;
 }
 
-int upx_zstd_decompress_wrk(const unsigned char *src, unsigned src_len, unsigned char *dst,
-                            unsigned *dst_len, void *wrkmem) {
-    return decompress(src, src_len, dst, dst_len, (wrk_t *) wrkmem);
-}
-
-int upx_zstd_decompress(const unsigned char *src, unsigned src_len, unsigned char *dst,
-                        unsigned *dst_len) {
-    wrk_t w;
-    return decompress(src, src_len, dst, dst_len, &w);
-}
-
 #if UPX_ZSTD_CONTENT_SIZE
-int upx_zstd_content_size(const unsigned char *src, unsigned src_len, unsigned *size) {
-    const u8 *ip = src, *iend = src + src_len;
+int UPX_ZSTD_CALL upx_zstd_content_size(const unsigned char *src, unsigned src_len,
+                                        unsigned *size) {
+    const byte *ip = src, *iend = src + src_len;
     u64 total = 0;
     if (src_len == 0)
         return E_INPUT;
@@ -1687,6 +1886,45 @@ int upx_zstd_content_size(const unsigned char *src, unsigned src_len, unsigned *
     return E_OK;
 }
 #endif
+
+/* This file is also #included by programs (tools, tests, the benchmark):
+   do not leak the implementation's macros into them. The UPX_ZSTD_*
+   configuration macros stay defined; they name this build's settings. */
+#undef BC_BITS
+#undef BLOCK_MAX
+#undef BMI2_DISPATCH
+#undef BMI2_TARGET
+#undef BR_FILL56
+#undef BUILTIN_MEMCPY
+#undef CHECK
+#undef E_ERROR
+#undef E_INPUT
+#undef E_LOOKBEHIND
+#undef E_OK
+#undef E_OUTPUT
+#undef FILL
+#undef HUF_ENTRY
+#undef HUF_MAX_LOG
+#undef HUF_NB
+#undef HUF_SYM
+#undef INLINE
+#undef LL_MAX_LOG
+#undef LL_MAX_SYM
+#undef MAGIC
+#undef ML_MAX_LOG
+#undef ML_MAX_SYM
+#undef NOINLINE
+#undef OF_MAX_LOG
+#undef OF_MAX_SYM
+#undef P1
+#undef P2
+#undef P3
+#undef P4
+#undef P5
+#undef SEQ_BZHI
+#undef SKIP_MAGIC
+#undef SMALLFN
+#undef UPX_ZSTD_EXTERN_C
 
 #endif /* UPX_ZSTD_INTERFACE_ONLY */
 
