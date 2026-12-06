@@ -1256,6 +1256,18 @@ PackLinuxElf64ppc::getFilters() const
 }
 
 int const *
+PackLinuxElf64amd::getCompressionMethods(int method, int level) const
+{
+#if (WITH_ZSTD)
+    // Only on explicit request (--zstd); never part of M_ALL (--brute).
+    static const int m_zstd[] = { M_ZSTD, M_END };
+    if (M_IS_ZSTD(method))
+        return m_zstd;
+#endif
+    return super::getCompressionMethods(method, level);
+}
+
+int const *
 PackLinuxElf64amd::getFilters() const
 {
     static const int filters[] = {
@@ -1781,7 +1793,7 @@ PackLinuxElf64::buildLinuxLoader(
 //   EXP_TAIL  FIXME: unfilter
 //   SO_TAIL
 //   SO_MAIN  C-language supervision based on PT_LOADs
-        char sec[200]; memset(sec, 0, sizeof(sec));  // debug convenience
+        char sec[256]; memset(sec, 0, sizeof(sec));  // debug convenience
         int len = 0;
         unsigned m_decompr = methods_used | (1u << (0xFF & ph_forced_method(ph.method)));
         len += snprintf(sec, sizeof(sec), "%s", "SO_HEAD,ptr_NEXT,EXP_HEAD");
@@ -1799,6 +1811,10 @@ PackLinuxElf64::buildLinuxLoader(
         if (((1u<<M_LZMA)) & m_decompr) {
             len += snprintf(&sec[len], sizeof(sec) - len, ",%s",
                 "LZMA_DAISY,LZMA_ELF00,LZMA_DEC20,LZMA_DEC30");
+        }
+        if (((1u<<M_ZSTD)) & m_decompr) {  // only amd64 offers M_ZSTD
+            len += snprintf(&sec[len], sizeof(sec) - len, ",%s",
+                "ZSTD_DAISY,ZSTD_ELF00,ZSTD_DEC10");
         }
         len += snprintf(&sec[len], sizeof(sec) - len, ",%s", "EXP_TAIL");
         // End of daisy-chain fall-through.
@@ -1827,7 +1843,7 @@ PackLinuxElf64::buildLinuxLoader(
          ||  this->e_machine==Elf64_Ehdr::EM_RISCV
          ) { // main program with ELF2 de-compressor (folded portion)
         initLoader(this->e_machine, fold, szfold);
-        char sec[200]; memset(sec, 0, sizeof(sec));  // debug convenience
+        char sec[256]; memset(sec, 0, sizeof(sec));  // debug convenience
         int len = 0;
         unsigned m_decompr = methods_used | (1u << (0xFF & ph_forced_method(ph.method)));
         len += snprintf(sec, sizeof(sec), "%s", ".text,EXP_HEAD");
@@ -1843,6 +1859,10 @@ PackLinuxElf64::buildLinuxLoader(
         if (((1u<<M_LZMA)) & m_decompr) {
             len += snprintf(&sec[len], sizeof(sec) - len, ",%s",
                 "LZMA_DAISY,LZMA_ELF00,LZMA_DEC20,LZMA_DEC30");
+        }
+        if (((1u<<M_ZSTD)) & m_decompr) {  // only amd64 offers M_ZSTD
+            len += snprintf(&sec[len], sizeof(sec) - len, ",%s",
+                "ZSTD_DAISY,ZSTD_ELF00,ZSTD_DEC10");
         }
         len += snprintf(&sec[len], sizeof(sec) - len, ",%s", "EXP_TAIL");
         // EXP_TAIL ends at the upx_mmap_and_fd label, which main2.c calls when

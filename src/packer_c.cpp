@@ -52,6 +52,10 @@
 }
 
 /*static*/ bool Packer::isValidCompressionMethod(int m) noexcept {
+#if (WITH_ZSTD)
+    if (M_IS_ZSTD(m))
+        return true;
+#endif
     return M_IS_LZMA(m) || M_IS_NRV2B(m) || M_IS_NRV2D(m) || M_IS_NRV2E(m);
 }
 
