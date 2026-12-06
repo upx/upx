@@ -102,6 +102,24 @@ Testing
     CMake, e.g. under an emulator; "make run-testsuite" runs the separate
     upx-testsuite (see step 13 below).
 
+  - Other architectures can be tested on an x86-64 Linux host with
+    qemu-user and a target root directory, no root access needed; e.g.
+    for arm64 on Ubuntu:
+      - download the arm64 .deb files of libc6 (plus libc6-dev and
+        libgcc-NN-dev to build test programs, and any programs to test)
+        from http://ports.ubuntu.com/ubuntu-ports/, unpack each with
+        "dpkg-deb -x FILE.deb ROOT", and add the merged-/usr symlinks
+        "ln -s usr/lib ROOT/lib" (same for bin and sbin)
+      - run programs with "qemu-aarch64 -L ROOT ./program"
+      - for a cross linker, "apt-get download binutils-aarch64-linux-gnu"
+        and unpack it the same way (set LD_LIBRARY_PATH to its
+        usr/lib/x86_64-linux-gnu); then use
+        "clang --target=aarch64-linux-gnu --sysroot=ROOT --ld-path=..."
+      - upx refuses files without the execute bit, and distributions
+        install shared libraries without it: pack a "chmod +x" copy
+    Note that some packed Ubuntu 26.04 arm64 system libraries (libselinux,
+    libpcre2-8) crash under qemu with every compression method.
+
 
 Developer quick start
 ---------------------
