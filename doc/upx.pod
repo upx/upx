@@ -163,6 +163,9 @@ B<--lzma>: try LZMA [slower but tighter than NRV]
 
 B<--no-lzma>: do not use LZMA compression
 
+B<--zstd>: use Zstandard [linux/amd64 only; decompresses much faster than
+LZMA, compresses better than NRV]
+
 B<--brute>: try all available compression methods & filters [slow]
 
 B<--ultra-brute>: try even more compression variants [very slow]
@@ -228,6 +231,13 @@ to use it for large files.
 
 (Note that B<--lzma> is automatically enabled by B<--all-methods> and
 B<--brute>, use B<--no-lzma> to override.)
+
+=item *
+
+For linux/amd64 executables and shared libraries there's B<--zstd>,
+which compresses better than NRV and decompresses much faster than LZMA.
+For large programs it even starts them faster than NRV.
+See the L/"NOTES FOR LINUX [general]"> section below.
 
 =item *
 
@@ -548,6 +558,22 @@ General notes:
     Typical reasons for this to happen are that the program has somehow
     been modified after compression.
     Running `strace -o strace.log compressed_file' will tell you more.
+
+Zstandard compression (linux/amd64 only)
+
+  For amd64 ELF executables and shared libraries, --zstd selects
+  Zstandard. It is not tried by --brute or --all-methods, so
+  it must be given explicitly; other formats refuse it.
+
+  Compared to NRV, files are a few percent smaller, and compared to
+  LZMA, they are about 15% larger. Decompression at program start is
+  several times faster than LZMA. For files larger than 512 KiB UPX
+  links a fast zstd decompressor, which starts such programs even
+  faster than NRV but adds about 6 KiB to the compressed file; smaller
+  files, and files packed with --small, get a compact one instead.
+
+  Compression levels -1 .. -9 and --best map to the zstd
+  levels 1, 3, 5, 7, 9, 12, 15, 18, 19 and 22.
 
 
 
