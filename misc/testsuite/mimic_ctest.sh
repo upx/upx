@@ -127,15 +127,23 @@ fo="--force-overwrite"
 "${run_upx[@]}" -3 --nrv2e       "${upx_self_exe}" ${fo} -o upx-packed-nrv2e${exe}
 "${run_upx[@]}" -1 --lzma        "${upx_self_exe}" ${fo} -o upx-packed-lzma${exe}
 
+# --zstd: amd64-linux.elf only, and only if built with zstd
+packed_zstd=()
+if "${run_upx[@]}" --version | grep -E '^zstd data compression library' >/dev/null &&
+   "${run_upx[@]}" --fileinfo "${upx_self_exe}" | grep -E '\[amd64-linux\.elf,' >/dev/null; then
+    "${run_upx[@]}" -3 --zstd "${upx_self_exe}" ${fo} -o upx-packed-zstd${exe}
+    packed_zstd=(upx-packed-zstd${exe})
+fi
+
 packed_exact=()
 if "${run_upx[@]}" --fileinfo "${upx_self_exe}" | grep -E '\[[^]]*-win(32|64)\.pe,' >/dev/null; then
     "${run_upx[@]}" -3 --exact "${upx_self_exe}" ${fo} -o upx-packed-exact${exe}
     packed_exact=(upx-packed-exact${exe})
 fi
 
-"${run_upx[@]}" -l         upx-packed${exe} upx-packed-fa${exe} upx-packed-fn${exe} upx-packed-fr${exe} upx-packed-nrv2b${exe} upx-packed-nrv2d${exe} upx-packed-nrv2e${exe} upx-packed-lzma${exe} "${packed_exact[@]}"
-"${run_upx[@]}" --fileinfo upx-packed${exe} upx-packed-fa${exe} upx-packed-fn${exe} upx-packed-fr${exe} upx-packed-nrv2b${exe} upx-packed-nrv2d${exe} upx-packed-nrv2e${exe} upx-packed-lzma${exe} "${packed_exact[@]}"
-"${run_upx[@]}" -t         upx-packed${exe} upx-packed-fa${exe} upx-packed-fn${exe} upx-packed-fr${exe} upx-packed-nrv2b${exe} upx-packed-nrv2d${exe} upx-packed-nrv2e${exe} upx-packed-lzma${exe} "${packed_exact[@]}"
+"${run_upx[@]}" -l         upx-packed${exe} upx-packed-fa${exe} upx-packed-fn${exe} upx-packed-fr${exe} upx-packed-nrv2b${exe} upx-packed-nrv2d${exe} upx-packed-nrv2e${exe} upx-packed-lzma${exe} "${packed_zstd[@]}" "${packed_exact[@]}"
+"${run_upx[@]}" --fileinfo upx-packed${exe} upx-packed-fa${exe} upx-packed-fn${exe} upx-packed-fr${exe} upx-packed-nrv2b${exe} upx-packed-nrv2d${exe} upx-packed-nrv2e${exe} upx-packed-lzma${exe} "${packed_zstd[@]}" "${packed_exact[@]}"
+"${run_upx[@]}" -t         upx-packed${exe} upx-packed-fa${exe} upx-packed-fn${exe} upx-packed-fr${exe} upx-packed-nrv2b${exe} upx-packed-nrv2d${exe} upx-packed-nrv2e${exe} upx-packed-lzma${exe} "${packed_zstd[@]}" "${packed_exact[@]}"
 
 "${run_upx[@]}" -d upx-packed${exe}       ${fo} -o upx-unpacked${exe}
 "${run_upx[@]}" -d upx-packed-fa${exe}    ${fo} -o upx-unpacked-fa${exe}
@@ -145,6 +153,9 @@ fi
 "${run_upx[@]}" -d upx-packed-nrv2d${exe} ${fo} -o upx-unpacked-nrv2d${exe}
 "${run_upx[@]}" -d upx-packed-nrv2e${exe} ${fo} -o upx-unpacked-nrv2e${exe}
 "${run_upx[@]}" -d upx-packed-lzma${exe}  ${fo} -o upx-unpacked-lzma${exe}
+if (( ${#packed_zstd[@]} )); then
+    "${run_upx[@]}" -d "${packed_zstd[0]}" ${fo} -o upx-unpacked-zstd${exe}
+fi
 if (( ${#packed_exact[@]} )); then
     "${run_upx[@]}" -d "${packed_exact[0]}" ${fo} -o upx-unpacked-exact${exe}
     cmp -s "${upx_self_exe}" upx-unpacked-exact${exe}
@@ -158,6 +169,9 @@ cmp -s upx-unpacked${exe} upx-unpacked-nrv2b${exe}
 cmp -s upx-unpacked${exe} upx-unpacked-nrv2d${exe}
 cmp -s upx-unpacked${exe} upx-unpacked-nrv2e${exe}
 cmp -s upx-unpacked${exe} upx-unpacked-lzma${exe}
+if (( ${#packed_zstd[@]} )); then
+    cmp -s upx-unpacked${exe} upx-unpacked-zstd${exe}
+fi
 
 if [[ $UPX_CONFIG_DISABLE_RUN_UNPACKED_TEST != ON ]]; then
     "${emu[@]}" ./upx-unpacked${exe} --version-short
@@ -172,6 +186,9 @@ if [[ $UPX_CONFIG_DISABLE_RUN_PACKED_TEST != ON ]]; then
     "${emu[@]}" ./upx-packed-nrv2d${exe} --version-short
     "${emu[@]}" ./upx-packed-nrv2e${exe} --version-short
     "${emu[@]}" ./upx-packed-lzma${exe}  --version-short
+    if (( ${#packed_zstd[@]} )); then
+        "${emu[@]}" ./"${packed_zstd[0]}" --version-short
+    fi
     if (( ${#packed_exact[@]} )); then
         "${emu[@]}" ./"${packed_exact[0]}" --version-short
     fi
@@ -179,7 +196,9 @@ fi
 
 if [[ $UPX_CONFIG_DISABLE_EXHAUSTIVE_TESTS != ON ]]; then
     set +x
-    for method in nrv2b nrv2d nrv2e lzma; do
+    methods=(nrv2b nrv2d nrv2e lzma)
+    (( ${#packed_zstd[@]} )) && methods+=(zstd) # normal: fast decoder; --small: small decoder
+    for method in "${methods[@]}"; do
         for level in 1 2 3 4 5 6 7; do
             for small in normal small; do
                 s="${method}-${level}"

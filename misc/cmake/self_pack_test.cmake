@@ -129,11 +129,59 @@ if(NOT UPX_CONFIG_DISABLE_RUN_PACKED_TEST)
 endif()
 
 #
+# zstd tests (amd64-linux.elf only, see UPX_TEST_ZSTD in CMakeLists.txt)
+#
+
+if(UPX_TEST_ZSTD)
+    # upx itself is larger than 512 KiB: the stub gets the fast zstd decoder
+    upx_add_test(upx-self-pack-zstd     upx -3 --zstd "${upx_self_exe}" ${fo} -o upx-packed-zstd${exe})
+    upx_add_test(upx-list-zstd          upx -l upx-packed-zstd${exe})
+    upx_add_test(upx-fileinfo-zstd      upx --fileinfo upx-packed-zstd${exe})
+    upx_add_test(upx-test-zstd          upx -t upx-packed-zstd${exe})
+    upx_add_test(upx-unpack-zstd        upx -d upx-packed-zstd${exe} ${fo} -o upx-unpacked-zstd${exe})
+    upx_add_test(upx-compare-zstd       "${CMAKE_COMMAND}" -E compare_files upx-unpacked${exe} upx-unpacked-zstd${exe})
+    foreach(action IN ITEMS list fileinfo test unpack)
+        upx_test_depends(upx-${action}-zstd upx-self-pack-zstd)
+    endforeach()
+    upx_test_depends(upx-compare-zstd   "upx-unpack;upx-unpack-zstd")
+    set_tests_properties(upx-self-pack-zstd PROPERTIES COST 20)
+    if(NOT UPX_CONFIG_DISABLE_RUN_PACKED_TEST)
+        upx_add_test(upx-run-packed-zstd ${emu} ./upx-packed-zstd${exe} --version-short)
+        upx_test_depends(upx-run-packed-zstd upx-self-pack-zstd)
+    endif()
+
+    # a program under 512 KiB: plain --zstd must pick the small decoder
+    set(zs "$<TARGET_FILE:upx-test-zstd-small>")
+    upx_add_test(upx-zstd-small-pack       upx --zstd "${zs}" ${fo} -o upx-zstd-small-packed${exe})
+    upx_add_test(upx-zstd-small-pack-small upx --zstd --small "${zs}" ${fo} -o upx-zstd-small-packed-small${exe})
+    upx_add_test(upx-zstd-small-decoder    "${CMAKE_COMMAND}" -DAUTO=upx-zstd-small-packed${exe}
+                 -DSMALL=upx-zstd-small-packed-small${exe}
+                 -P "${CMAKE_CURRENT_SOURCE_DIR}/misc/cmake/zstd_check_small_decoder.cmake")
+    upx_add_test(upx-zstd-small-test       upx -t upx-zstd-small-packed${exe} upx-zstd-small-packed-small${exe})
+    upx_add_test(upx-zstd-small-unpack     upx -d upx-zstd-small-packed${exe} ${fo} -o upx-zstd-small-unpacked${exe})
+    upx_add_test(upx-zstd-small-compare    "${CMAKE_COMMAND}" -E compare_files "${zs}" upx-zstd-small-unpacked${exe})
+    upx_test_depends(upx-zstd-small-decoder "upx-zstd-small-pack;upx-zstd-small-pack-small")
+    upx_test_depends(upx-zstd-small-test    "upx-zstd-small-pack;upx-zstd-small-pack-small")
+    upx_test_depends(upx-zstd-small-unpack  upx-zstd-small-pack)
+    upx_test_depends(upx-zstd-small-compare upx-zstd-small-unpack)
+    if(NOT UPX_CONFIG_DISABLE_RUN_PACKED_TEST)
+        upx_add_test(upx-zstd-small-run       ${emu} ./upx-zstd-small-packed${exe})
+        upx_add_test(upx-zstd-small-run-small ${emu} ./upx-zstd-small-packed-small${exe})
+        upx_test_depends(upx-zstd-small-run       upx-zstd-small-pack)
+        upx_test_depends(upx-zstd-small-run-small upx-zstd-small-pack-small)
+    endif()
+endif()
+
+#
 # exhaustive tests
 #
 
 if(NOT UPX_CONFIG_DISABLE_EXHAUSTIVE_TESTS)
-    foreach(method IN ITEMS nrv2b nrv2d nrv2e lzma)
+    set(methods nrv2b nrv2d nrv2e lzma)
+    if(UPX_TEST_ZSTD)
+        list(APPEND methods zstd) # normal: fast decoder; --small: small decoder
+    endif()
+    foreach(method IN LISTS methods)
         foreach(level IN ITEMS 1 2 3 4 5 6 7)
             foreach(small IN ITEMS normal small)
                 set(s "${method}-${level}")
