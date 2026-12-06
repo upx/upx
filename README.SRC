@@ -70,6 +70,38 @@ If you want to modify the stub sources you'll also need
       Precompiled binaries for amd64-linux hosts are available from
       https://github.com/upx/upx-stubtools/releases
 
+  - The C-coded decompressors src/stub/src/c/lzma_d_c.c and zstd_d_c.c
+    are compiled into raw code blobs src/stub/src/arch/*/*_d_c?.S
+    by the Makefile.extra files, separately from the stubs:
+        $ cd src/stub; make extra-all              # all architectures
+        $ cd src/stub; make -C src/arch/amd64 -f Makefile.extra   # amd64 only
+    A blob is pasted into a stub as bytes and cannot be linked, so it
+    must not call libgcc helpers; on amd64 the blob build fails if the
+    object file has relocations. After changing a blob, rebuild the
+    stubs that include it, e.g. amd64-linux.elf-fold.h and
+    amd64-linux.elf-so_fold.h for zstd.
+
+
+Testing
+-------
+
+  - "make test" builds the release version and runs ctest;
+    "make all+test" does this for the debug and release versions.
+
+  - The ctest self-pack tests pack upx itself with each compression method
+    and level, then list, test, unpack, compare and run it. On amd64 Linux
+    with zstd built in they also cover --zstd, including
+    misc/testsuite/zstd_small.c, which checks that small files get the
+    small zstd decoder.
+
+  - Run the full ctest set after a change: with a filter such as
+    "ctest -R zstd" the upx-compare-* tests compare against upx-unpacked
+    from an earlier run, which may be stale.
+
+  - misc/testsuite/mimic_ctest.sh runs the same self-pack tests without
+    CMake, e.g. under an emulator; "make run-testsuite" runs the separate
+    upx-testsuite (see step 13 below).
+
 
 Developer quick start
 ---------------------
