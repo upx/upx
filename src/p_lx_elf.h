@@ -48,6 +48,7 @@ public:
 protected:
     virtual const int *getCompressionMethods(int method, int level) const override;
     bool zstd_small_decoder() const;  // choose ZSTD_DEC10 (small) or ZSTD_DEC20 (fast)
+    char const *zstd_loader_sections() const;
 
     // All other virtual functions in this class must be pure virtual
     // because they depend on Elf32 or Elf64 data structures, which differ.
@@ -541,6 +542,7 @@ public:
     virtual const char *getName() const override { return "linux/arm64"; }
     virtual const char *getFullName(const options_t *) const override { return "arm64-linux.elf"; }
     virtual const int *getFilters() const override;
+    virtual const int *getCompressionMethods(int method, int level) const override;
 protected:
     virtual void pack1(OutputFile *, Filter &) override;  // generate executable header
     virtual void buildLoader(const Filter *) override;

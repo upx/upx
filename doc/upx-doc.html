@@ -140,7 +140,7 @@ Copyright (c) 1996-2026 Markus Oberhumer, Laszlo Molnar &amp; John Reiser
 
 <p><b>--no-lzma</b>: do not use LZMA compression</p>
 
-<p><b>--zstd</b>: use Zstandard [linux/amd64 only; decompresses much faster than LZMA, compresses better than NRV]</p>
+<p><b>--zstd</b>: use Zstandard [linux/amd64 and linux/arm64 only; decompresses much faster than LZMA, compresses better than NRV]</p>
 
 <p><b>--brute</b>: try all available compression methods &amp; filters [slow]</p>
 
@@ -188,7 +188,7 @@ Copyright (c) 1996-2026 Markus Oberhumer, Laszlo Molnar &amp; John Reiser
 <p>(Note that <b>--lzma</b> is automatically enabled by <b>--all-methods</b> and <b>--brute</b>, use <b>--no-lzma</b> to override.)</p>
 
 </li>
-<li><p>For linux/amd64 executables and shared libraries there&#39;s <b>--zstd</b>, which compresses better than NRV and decompresses much faster than LZMA. For large programs it even starts them faster than NRV. See the L/&quot;NOTES FOR LINUX [general]&quot;&gt; section below.</p>
+<li><p>For linux/amd64 and linux/arm64 executables and shared libraries there&#39;s <b>--zstd</b>, which compresses better than NRV and decompresses much faster than LZMA. For large programs it even starts them faster than NRV. See the L/&quot;NOTES FOR LINUX [general]&quot;&gt; section below.</p>
 
 </li>
 <li><p>Try if <b>--overlay=strip</b> works.</p>
@@ -466,18 +466,19 @@ script as an argument with a leading ``-c&#39;&#39;.</code></pre>
   been modified after compression.
   Running `strace -o strace.log compressed_file&#39; will tell you more.</code></pre>
 
-<p>Zstandard compression (linux/amd64 only)</p>
+<p>Zstandard compression (linux/amd64 and linux/arm64 only)</p>
 
-<pre><code>For amd64 ELF executables and shared libraries, --zstd selects
+<pre><code>For amd64 and arm64 ELF executables and shared libraries, --zstd selects
 Zstandard. It is not tried by --brute or --all-methods, so
 it must be given explicitly; other formats refuse it.
 
 Compared to NRV, files are a few percent smaller, and compared to
 LZMA, they are about 15% larger. Decompression at program start is
-several times faster than LZMA. For files larger than 512 KiB UPX
-links a fast zstd decompressor, which starts such programs even
-faster than NRV but adds about 6 KiB to the compressed file; smaller
-files, and files packed with --small, get a compact one instead.
+several times faster than LZMA (measured on amd64). For files larger
+than 512 KiB UPX links a fast zstd decompressor, which starts such
+programs even faster than NRV but adds about 6 KiB to the compressed
+file; smaller files, and files packed with --small, get a compact
+one instead.
 
 Compression levels -1 .. -9 and --best map to the zstd
 levels 1, 3, 5, 7, 9, 12, 15, 18, 19 and 22.</code></pre>

@@ -1264,6 +1264,20 @@ PackLinuxElf::zstd_small_decoder() const
     return opt->small > 0 || file_size <= 512 * 1024;
 }
 
+// Stub sections for M_ZSTD, see src/stub/src/{amd64,arm64}-expand.S.
+// amd64 needs glue around the call (ZSTD_ELF00, ZSTD_ELF30); on arm64 the
+// decoder has the same signature as the daisy chain, so it is a branch.
+char const *
+PackLinuxElf::zstd_loader_sections() const
+{
+    bool const small = zstd_small_decoder();
+    if (this->e_machine == Elf64_Ehdr::EM_AARCH64)
+        return small ? "ZSTD_DAISY,ZSTD_ELF10,ZSTD_DEC10"
+                     : "ZSTD_DAISY,ZSTD_ELF20,ZSTD_DEC20";
+    return small ? "ZSTD_DAISY,ZSTD_ELF00,ZSTD_ELF10,ZSTD_ELF30,ZSTD_DEC10"
+                 : "ZSTD_DAISY,ZSTD_ELF00,ZSTD_ELF20,ZSTD_ELF30,ZSTD_DEC20";
+}
+
 int const *
 PackLinuxElf64amd::getCompressionMethods(int method, int level) const
 {
@@ -1283,6 +1297,18 @@ PackLinuxElf64amd::getFilters() const
         0x49,
     FT_END };
     return filters;
+}
+
+int const *
+PackLinuxElf64arm::getCompressionMethods(int method, int level) const
+{
+#if (WITH_ZSTD)
+    // Only on explicit request (--zstd); never part of M_ALL (--brute).
+    static const int m_zstd[] = { M_ZSTD, M_END };
+    if (M_IS_ZSTD(method))
+        return m_zstd;
+#endif
+    return super::getCompressionMethods(method, level);
 }
 
 int const *
@@ -1821,11 +1847,8 @@ PackLinuxElf64::buildLinuxLoader(
             len += snprintf(&sec[len], sizeof(sec) - len, ",%s",
                 "LZMA_DAISY,LZMA_ELF00,LZMA_DEC20,LZMA_DEC30");
         }
-        if (((1u<<M_ZSTD)) & m_decompr) {  // only amd64 offers M_ZSTD
-            len += snprintf(&sec[len], sizeof(sec) - len, ",%s",
-                zstd_small_decoder()
-                    ? "ZSTD_DAISY,ZSTD_ELF00,ZSTD_ELF10,ZSTD_ELF30,ZSTD_DEC10"
-                    : "ZSTD_DAISY,ZSTD_ELF00,ZSTD_ELF20,ZSTD_ELF30,ZSTD_DEC20");
+        if (((1u<<M_ZSTD)) & m_decompr) {  // only amd64 and arm64 offer M_ZSTD
+            len += snprintf(&sec[len], sizeof(sec) - len, ",%s", zstd_loader_sections());
         }
         len += snprintf(&sec[len], sizeof(sec) - len, ",%s", "EXP_TAIL");
         // End of daisy-chain fall-through.
@@ -1871,11 +1894,8 @@ PackLinuxElf64::buildLinuxLoader(
             len += snprintf(&sec[len], sizeof(sec) - len, ",%s",
                 "LZMA_DAISY,LZMA_ELF00,LZMA_DEC20,LZMA_DEC30");
         }
-        if (((1u<<M_ZSTD)) & m_decompr) {  // only amd64 offers M_ZSTD
-            len += snprintf(&sec[len], sizeof(sec) - len, ",%s",
-                zstd_small_decoder()
-                    ? "ZSTD_DAISY,ZSTD_ELF00,ZSTD_ELF10,ZSTD_ELF30,ZSTD_DEC10"
-                    : "ZSTD_DAISY,ZSTD_ELF00,ZSTD_ELF20,ZSTD_ELF30,ZSTD_DEC20");
+        if (((1u<<M_ZSTD)) & m_decompr) {  // only amd64 and arm64 offer M_ZSTD
+            len += snprintf(&sec[len], sizeof(sec) - len, ",%s", zstd_loader_sections());
         }
         len += snprintf(&sec[len], sizeof(sec) - len, ",%s", "EXP_TAIL");
         // EXP_TAIL ends at the upx_mmap_and_fd label, which main2.c calls when

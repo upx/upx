@@ -203,8 +203,8 @@ the terminal output
 .PP
 \&\fB\-\-no\-lzma\fR: do not use LZMA compression
 .PP
-\&\fB\-\-zstd\fR: use Zstandard [linux/amd64 only; decompresses much faster than
-LZMA, compresses better than NRV]
+\&\fB\-\-zstd\fR: use Zstandard [linux/amd64 and linux/arm64 only; decompresses
+much faster than LZMA, compresses better than NRV]
 .PP
 \&\fB\-\-brute\fR: try all available compression methods & filters [slow]
 .PP
@@ -251,7 +251,7 @@ to use it for large files.
 (Note that \fB\-\-lzma\fR is automatically enabled by \fB\-\-all\-methods\fR and
 \&\fB\-\-brute\fR, use \fB\-\-no\-lzma\fR to override.)
 .IP \(bu 4
-For linux/amd64 executables and shared libraries there's \fB\-\-zstd\fR,
+For linux/amd64 and linux/arm64 executables and shared libraries there's \fB\-\-zstd\fR,
 which compresses better than NRV and decompresses much faster than LZMA.
 For large programs it even starts them faster than NRV.
 See the L/"NOTES FOR LINUX [general]"> section below.
@@ -567,19 +567,20 @@ General notes:
 \&    Running \`strace \-o strace.log compressed_file\*(Aq will tell you more.
 .Ve
 .PP
-Zstandard compression (linux/amd64 only)
+Zstandard compression (linux/amd64 and linux/arm64 only)
 .PP
 .Vb 3
-\&  For amd64 ELF executables and shared libraries, \-\-zstd selects
+\&  For amd64 and arm64 ELF executables and shared libraries, \-\-zstd selects
 \&  Zstandard. It is not tried by \-\-brute or \-\-all\-methods, so
 \&  it must be given explicitly; other formats refuse it.
 \&
 \&  Compared to NRV, files are a few percent smaller, and compared to
 \&  LZMA, they are about 15% larger. Decompression at program start is
-\&  several times faster than LZMA. For files larger than 512 KiB UPX
-\&  links a fast zstd decompressor, which starts such programs even
-\&  faster than NRV but adds about 6 KiB to the compressed file; smaller
-\&  files, and files packed with \-\-small, get a compact one instead.
+\&  several times faster than LZMA (measured on amd64). For files larger
+\&  than 512 KiB UPX links a fast zstd decompressor, which starts such
+\&  programs even faster than NRV but adds about 6 KiB to the compressed
+\&  file; smaller files, and files packed with \-\-small, get a compact
+\&  one instead.
 \&
 \&  Compression levels \-1 .. \-9 and \-\-best map to the zstd
 \&  levels 1, 3, 5, 7, 9, 12, 15, 18, 19 and 22.

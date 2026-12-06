@@ -3,9 +3,10 @@ User visible changes for UPX
 ==================================================================
 
 Changes in 5.3.2 (XX XXX XXXX):
-  * linux/amd64: new option '--zstd' for Zstandard compression of ELF
-    executables and shared libraries; decompresses several times faster
-    than LZMA, and for files over 512 KiB starts programs faster than NRV
+  * linux/amd64, linux/arm64: new option '--zstd' for Zstandard compression
+    of ELF executables and shared libraries; decompresses several times
+    faster than LZMA, and for files over 512 KiB starts programs faster
+    than NRV (measured on amd64)
   * bug fixes - see https://github.com/upx/upx/milestone/28
 
 Changes in 5.3.1 (26 Nov 2026):

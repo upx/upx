@@ -78,8 +78,8 @@ If you want to modify the stub sources you'll also need
     A blob is pasted into a stub as bytes and cannot be linked, so it
     must not call libgcc helpers; on amd64 the blob build fails if the
     object file has relocations. After changing a blob, rebuild the
-    stubs that include it, e.g. amd64-linux.elf-fold.h and
-    amd64-linux.elf-so_fold.h for zstd.
+    stubs that include it, e.g. {amd64,arm64}-linux.elf-fold.h and
+    {amd64,arm64}-linux.elf-so_fold.h for zstd.
 
 
 Testing
