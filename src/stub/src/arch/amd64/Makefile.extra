@@ -71,6 +71,7 @@ $c += -fwrapv
 $c += -mno-red-zone
 
 zstd_d_c%.S : zstd_d_c.c
+	$(call tc,gcc) -E -x c -dM /dev/null | LC_ALL=C sort
 	$(call tc,gcc) $(PP_FLAGS) -c $< -o tmp/$T.o
 	$(call tc,f-objstrip,tmp/$T.o)
 	$(call tc,objcopy) -O binary tmp/$T.o tmp/$T.bin

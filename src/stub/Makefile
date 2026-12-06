@@ -829,6 +829,7 @@ arm64-linux.elf%.h : tc_list = arm64-linux.elf default
 arm64-linux.elf%.h : tc_bfdname = elf64-littleaarch64
 
 tc.arm64-linux.elf.gcc  = arm64-linux-gcc-4.9.2 -nostdinc -DDAISY_CHAIN=1 -MMD -MT $@
+tc.arm64-linux.elf.gcc += -D__ARM_FEATURE_UNALIGNED
 tc.arm64-linux.elf.gcc += -fno-exceptions -fno-asynchronous-unwind-tables
 tc.arm64-linux.elf.gcc += -Wall -W -Wcast-align -Wcast-qual -Wstrict-prototypes -Wwrite-strings -Werror
 

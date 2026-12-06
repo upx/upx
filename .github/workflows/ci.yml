@@ -8,6 +8,10 @@ name: CI
 
 on: [pull_request, push, workflow_dispatch]
 
+# Least privilege: the job only checks out and builds the code.
+permissions:
+  contents: read
+
 defaults: { run: { shell: bash } }
 
 env:
