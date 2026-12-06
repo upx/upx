@@ -228,7 +228,15 @@ section ZSTD_ELF00  // glue to C-coded upx_zstd_decompress(src, src_len, dst, &d
         mov %rdi,%rdx  // arg3= dst
         mov %rsi,%rdi  // arg1= src
         mov %eax,%esi  // arg2= src_len
-        call upx_zstd_decompress
+
+// buildLinuxLoader picks one decoder: ZSTD_ELF10+ZSTD_DEC10 (small)
+// or ZSTD_ELF20+ZSTD_DEC20 (fast)
+section ZSTD_ELF10
+        call zstd_small
+section ZSTD_ELF20
+        call zstd_fast
+
+section ZSTD_ELF30
         pop %rsi; pop %rdi  // MATCH_70
         test %eax,%eax; jnz 0f  // error: src not advanced, so eof reports bad
         mov 1*8(%rsp),%rsi  // src= src_EOF: all input consumed
@@ -237,12 +245,16 @@ section ZSTD_ELF00  // glue to C-coded upx_zstd_decompress(src, src_len, dst, &d
         add %rcx,%rdi  // dst += bytes written
         jmp eof_zstd
 
+// freestanding C decoders, see src/stub/src/c/zstd_d_c.c and arch/amd64/Makefile.extra
 section ZSTD_DEC10
-upx_zstd_decompress:  // freestanding C, -Os; see src/stub/src/c/zstd_d_c.c
+zstd_small:  // -Os UPX_ZSTD_FAST=0, about 6 KiB
 #include "arch/amd64/zstd_d_cs.S"
-not_zstd:
+section ZSTD_DEC20
+zstd_fast:  // -O2 UPX_ZSTD_FAST=1, about 21 KiB, about 3.5x faster
+#include "arch/amd64/zstd_d_cf.S"
 
   section EXP_TAIL
+not_zstd:  // last method in the daisy chain
 // Fall through: daisy chain had no matching method
         mov meth,%ecx  // b_method as __NR__
         or $~0,%eax  // "errno"
