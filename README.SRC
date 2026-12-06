@@ -120,6 +120,18 @@ Testing
     Note that some packed Ubuntu 26.04 arm64 system libraries (libselinux,
     libpcre2-8) crash under qemu with every compression method.
 
+  - ctest does not cover --zstd on arm64; test it this way under qemu:
+      - files up to 512 KiB (small decoder) and larger ones (fast
+        decoder), with --zstd, --zstd --small and a few levels, plus
+        --nrv2e and --lzma for comparison
+      - static programs, dynamic PIE programs (e.g. bash, ls) and
+        shared libraries loaded by a test program
+      - for each: run it and compare output and exit code with the
+        original, then "upx -t", "upx -d" and compare with the original
+    A static PIE without DT_INIT (e.g. "ld -shared -e _start") is refused
+    by every method ("need DT_INIT"), so link static test programs as
+    ET_EXEC.
+
 
 Developer quick start
 ---------------------
