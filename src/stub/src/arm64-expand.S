@@ -94,6 +94,7 @@ decompress:  // (src *, cpr_len, dst *, &dstlen);
 //  sections NRV2B, etc, inserted here by addLoader() from ::buildLinuxLoader()
 
   section EXP_TAIL
+not_zstd:  // last method in the daisy chain
 // Fall through: daisy chain had no matching method
         mov x0,#-1
         mov w1,meth
@@ -174,3 +175,26 @@ not_nrv2b:
     cmp meth,#M_LZMA; bne not_lzma
 #include "arch/arm64/v8/lzma_d.S"
 not_lzma:
+
+#define M_ZSTD          16
+
+// The C-coded decoder has the same signature as decompress:
+//   upx_zstd_decompress(x0= src, w1= src_len, x2= dst, x3= &dstlen) -> w0
+// so branch to it; it returns to f_expand. *dstlen: in capacity, out length.
+// buildLinuxLoader picks ZSTD_ELF10+ZSTD_DEC10 (small) or ZSTD_ELF20+ZSTD_DEC20 (fast).
+  section ZSTD_DAISY
+    cmp meth,#M_ZSTD; bne not_zstd
+  section ZSTD_ELF10
+    b zstd_small
+  section ZSTD_ELF20
+    b zstd_fast
+
+// freestanding C decoders, see src/stub/src/c/zstd_d_c.c and arch/arm64/v8/Makefile.extra
+  section ZSTD_DEC10
+    .balign 4
+zstd_small:  // -Os UPX_ZSTD_FAST=0
+#include "arch/arm64/v8/zstd_d_cs.S"
+  section ZSTD_DEC20
+    .balign 4
+zstd_fast:  // -O2 UPX_ZSTD_FAST=1
+#include "arch/arm64/v8/zstd_d_cf.S"
