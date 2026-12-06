@@ -32,6 +32,12 @@ The fast decoder adds about 5.7 KB to a packed file (after the stub itself is
 compressed), which is why small files keep the small one: with the fast
 decoder, 16 KB programs and small shared libraries no longer compress.
 
+arm64-linux.elf uses the same source and the same size rule, built with
+the arm64 stub compiler (gcc 4.9.2): 6.2 KB small and 16.9 KB fast
+(`src/stub/src/arch/arm64/v8/zstd_d_c{s,f}.S`). It has not been
+benchmarked; all numbers here are amd64. For correctness tests under
+qemu see `misc/testsuite/qemu_arm64_zstd_test.sh` and README.SRC.
+
 ### Startup time (`startup.sh`), fast decoder for files over 512 KiB
 
 Median of at least 60 runs. "decomp ms" = start ms minus the unpacked binary.
