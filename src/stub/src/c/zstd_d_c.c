@@ -347,7 +347,15 @@ static unsigned highbit(u32 v) /* v != 0; a loop: no clz helper call */
 #else
 #define UPX_ZSTD_EXTERN_C
 #endif
-#if defined(__GNUC__) || defined(__clang__)
+#if defined(__GNUC__) && !defined(__clang__) && __GNUC__ < 4 && defined(__x86_64__)
+/* gcc 3.x (the amd64 stub compiler) lowers __builtin_ctzll to a call of
+   the libgcc helper __ctzdi2, which a stub blob cannot link: use bsf */
+INLINE unsigned ctz64(u64 v) {
+    u64 r;
+    __asm__("bsfq %1,%0" : "=r"(r) : "rm"(v) : "cc");
+    return (unsigned) r;
+}
+#elif defined(__GNUC__) || defined(__clang__)
 INLINE unsigned ctz64(u64 v) { return (unsigned) __builtin_ctzll(v); }
 #elif defined(_MSC_VER) && (defined(_M_X64) || defined(_M_ARM64))
 /* MSVC Win64: the intrinsic, declared here instead of with <intrin.h> */
@@ -1122,7 +1130,9 @@ static NOINLINE int lit_init(wrk_t *w, lit_t *L, const byte *src, u32 size, u32 
         }
         *used = hs + u + csize;
     }
-    return E_OK;
+    /* RLE and Huffman literals can claim up to 2^20 - 1 and 2^18 - 1;
+       they are part of the block, so at most BLOCK_MAX */
+    return L->left > BLOCK_MAX ? E_ERROR : E_OK;
 }
 
 static int lit_copy(const wrk_t *w, lit_t *L, byte *op, u32 n) {
@@ -1420,22 +1430,23 @@ static NOINLINE int decode_block(wrk_t *w, const byte *ip, u32 size, byte *fstar
 #if UPX_ZSTD_FAST
             if (safe ? (uptr) b.p >= fast_br : b.p - b.s >= 24) {
                 /* Branchless refills: step back the whole bytes consumed
-                   (<= 8) and load the 8 bytes there; afterwards n >= 57.
-                   Refill again only if the extra bits (<= 31 + 16 + 16)
-                   or the state bits (<= 9 + 9 + 8) may not be there. At
-                   most 3 refills per sequence: >= 24 bytes needed. n may
-                   be 64 before a 0-bit read, hence the & 63 (free on x86). */
+                   (<= 8) and load the 8 bytes there; afterwards 56 <= n
+                   <= 63, as after br_fill. Refill again only if the extra
+                   bits (<= 31 + 16 + 16) or the state bits (<= 9 + 9 + 8)
+                   may not be there. At most 3 refills per sequence: >= 24
+                   bytes needed. n never reaches 64, where a 0-bit read
+                   (here or in br_read) would shift by 64: undefined. */
 #define SEQ_FILL()                                                                                 \
     do {                                                                                           \
-        unsigned m_ = (unsigned) (64 - b.n) >> 3;                                                  \
+        unsigned m_ = (unsigned) (63 - b.n) >> 3;                                                  \
         b.p -= m_;                                                                                 \
         b.n += (int) (8 * m_);                                                                     \
         b.c = le64(b.p);                                                                           \
     } while (0)
-#define SEQ_READ(k) (b.n -= (int) (k), (u32) (b.c >> (b.n & 63)) & SEQ_MASK(k))
+#define SEQ_READ(k) (b.n -= (int) (k), (u32) (b.c >> b.n) & SEQ_MASK(k))
                 SEQ_FILL();
                 off = co->xbase + SEQ_READ(co->xbits);
-                if (co->xbits + cm->xbits + cl->xbits > 57)
+                if (co->xbits + cm->xbits + cl->xbits > 56)
                     SEQ_FILL();
                 ml = cm->xbase + SEQ_READ(cm->xbits);
                 ll = cl->xbase + SEQ_READ(cl->xbits);
