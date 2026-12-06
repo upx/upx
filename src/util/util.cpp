@@ -900,6 +900,8 @@ bool set_method_name(char *buf, size_t size, int method, int level) {
         alg = "NRV2E";
     else if (M_IS_LZMA(method))
         alg = "LZMA";
+    else if (M_IS_ZSTD(method))
+        alg = "ZSTD";
     else {
         alg = "???";
         r = false;

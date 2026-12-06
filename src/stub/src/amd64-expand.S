@@ -212,12 +212,43 @@ section LZMA_ELF00  // prefix for parameter juggling
 #include "arch/amd64/lzma_d.S"
 not_lzma:
 
+#define M_ZSTD          16
+
+section ZSTD_DAISY
+    cmp $M_ZSTD,meth; jne not_zstd
+
+section ZSTD_ELF00  // glue to C-coded upx_zstd_decompress(src, src_len, dst, &dst_len)
+//%rsp:
+//  MATCH_53  dst_orig
+//  MATCH_52  src_EOF
+//  MATCH_51  &dstlen  (in: capacity; out: bytes written)
+        mov sz_cpr - sz_binfo(%rsi),%eax  // src_len
+        mov 2*8(%rsp),%rcx  // arg4= &dstlen
+        push %rdi; push %rsi  // MATCH_70  keeps %rsp 16-byte aligned at call
+        mov %rdi,%rdx  // arg3= dst
+        mov %rsi,%rdi  // arg1= src
+        mov %eax,%esi  // arg2= src_len
+        call upx_zstd_decompress
+        pop %rsi; pop %rdi  // MATCH_70
+        test %eax,%eax; jnz 0f  // error: src not advanced, so eof reports bad
+        mov 1*8(%rsp),%rsi  // src= src_EOF: all input consumed
+0:
+        mov 2*8(%rsp),%rcx; mov (%rcx),%ecx  // bytes written
+        add %rcx,%rdi  // dst += bytes written
+        jmp eof_zstd
+
+section ZSTD_DEC10
+upx_zstd_decompress:  // freestanding C, -Os; see src/stub/src/c/zstd_d_c.c
+#include "arch/amd64/zstd_d_cs.S"
+not_zstd:
+
   section EXP_TAIL
 // Fall through: daisy chain had no matching method
         mov meth,%ecx  // b_method as __NR__
         or $~0,%eax  // "errno"
         int3; hlt  // no method
 
+eof_zstd:
 eof_lzma:
 eof_n2b:
 eof_n2d:

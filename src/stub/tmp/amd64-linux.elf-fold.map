@@ -97,6 +97,15 @@ LZMA_DEC20      0x0000000000000000      0x9f7
 LZMA_DEC30      0x0000000000000000       0x19
  LZMA_DEC30     0x0000000000000000       0x19 tmp/amd64-expand.o
 
+ZSTD_DAISY      0x0000000000000000        0xa
+ ZSTD_DAISY     0x0000000000000000        0xa tmp/amd64-expand.o
+
+ZSTD_ELF00      0x0000000000000000       0x31
+ ZSTD_ELF00     0x0000000000000000       0x31 tmp/amd64-expand.o
+
+ZSTD_DEC10      0x0000000000000000     0x1836
+ ZSTD_DEC10     0x0000000000000000     0x1836 tmp/amd64-expand.o
+
 EXP_TAIL        0x0000000000000000       0x14
  EXP_TAIL       0x0000000000000000       0x14 tmp/amd64-expand.o
                 0x0000000000000014                upx_mmap_and_fd

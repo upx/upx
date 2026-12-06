@@ -502,6 +502,8 @@ void Packer::updatePackHeader() {
     assert(opt->cmd == CMD_COMPRESS);
     //
     const int *m = getCompressionMethods(opt->method, opt->level);
+    if (M_IS_ZSTD(opt->method) && !M_IS_ZSTD(m[0]))
+        throwCantPack("--zstd is not supported for this format; try --lzma");
     ph.method = m[0];
     ph.level = opt->level;
     if (ph.level < 0)
