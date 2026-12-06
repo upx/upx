@@ -121,6 +121,13 @@ Developer quick start
           #   # apt-get install crossbuild-essential-riscv64  # for example
           # aarch64-linux-gnu/4.9.2/cc1 needs libmpfr.so.4.  Make a symlink:
           #   # ln -s /usr/lib/x86_64-linux-gnu/libmpfr.so.6 /usr/lib/x86_64-linux-gnu/libmpfr.so.4
+          # or, without root, put the symlink in a private directory and
+          # add that to LD_LIBRARY_PATH when building the stubs:
+          #   $ mkdir -p $HOME/.local/lib/upx-stubtools-compat
+          #   $ ln -s /usr/lib/x86_64-linux-gnu/libmpfr.so.6 $HOME/.local/lib/upx-stubtools-compat/libmpfr.so.4
+          #   $ export LD_LIBRARY_PATH=$HOME/.local/lib/upx-stubtools-compat
+          # The riscv64 stubs use the system's riscv64-linux-gnu-gcc,
+          # which is not part of upx-stubtools (crossbuild-essential-riscv64).
 
  4c)    $ make clean; make  # verify that you can re-build stubs
  4d)    $ popd  # my-upx
