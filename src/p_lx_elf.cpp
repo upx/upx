@@ -1255,6 +1255,15 @@ PackLinuxElf64ppc::getFilters() const
     return filters;
 }
 
+// zstd stub decoder: the fast one is about 3.5x faster but adds about 6 KiB
+// (compressed) to the stub, which small files cannot afford.
+// Same size threshold as the NRV2B vs NRV2E choice in packer_c.cpp.
+bool
+PackLinuxElf::zstd_small_decoder() const
+{
+    return opt->small > 0 || file_size <= 512 * 1024;
+}
+
 int const *
 PackLinuxElf64amd::getCompressionMethods(int method, int level) const
 {
@@ -1814,7 +1823,9 @@ PackLinuxElf64::buildLinuxLoader(
         }
         if (((1u<<M_ZSTD)) & m_decompr) {  // only amd64 offers M_ZSTD
             len += snprintf(&sec[len], sizeof(sec) - len, ",%s",
-                "ZSTD_DAISY,ZSTD_ELF00,ZSTD_DEC10");
+                zstd_small_decoder()
+                    ? "ZSTD_DAISY,ZSTD_ELF00,ZSTD_ELF10,ZSTD_ELF30,ZSTD_DEC10"
+                    : "ZSTD_DAISY,ZSTD_ELF00,ZSTD_ELF20,ZSTD_ELF30,ZSTD_DEC20");
         }
         len += snprintf(&sec[len], sizeof(sec) - len, ",%s", "EXP_TAIL");
         // End of daisy-chain fall-through.
@@ -1862,7 +1873,9 @@ PackLinuxElf64::buildLinuxLoader(
         }
         if (((1u<<M_ZSTD)) & m_decompr) {  // only amd64 offers M_ZSTD
             len += snprintf(&sec[len], sizeof(sec) - len, ",%s",
-                "ZSTD_DAISY,ZSTD_ELF00,ZSTD_DEC10");
+                zstd_small_decoder()
+                    ? "ZSTD_DAISY,ZSTD_ELF00,ZSTD_ELF10,ZSTD_ELF30,ZSTD_DEC10"
+                    : "ZSTD_DAISY,ZSTD_ELF00,ZSTD_ELF20,ZSTD_ELF30,ZSTD_DEC20");
         }
         len += snprintf(&sec[len], sizeof(sec) - len, ",%s", "EXP_TAIL");
         // EXP_TAIL ends at the upx_mmap_and_fd label, which main2.c calls when

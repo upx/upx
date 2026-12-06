@@ -6,7 +6,8 @@ set -e; set -o pipefail
 #
 # Compares
 #   1. the prebuilt amd64 stub blobs src/stub/src/arch/amd64/zstd_d_c{s,f}.S
-#      (exact stub code; zstd_d_cs is what the amd64-linux.elf stub uses)
+#      (exact stub code: the amd64-linux.elf stub links cs for files up to
+#      512 KiB or with --small, cf otherwise)
 #   2. src/stub/src/c/zstd_d_c.c built with the host cc, -Os small / -O2 fast
 #   3. the system libzstd as a reference
 #
@@ -35,7 +36,7 @@ int dec_a(const unsigned char *s, unsigned sl, unsigned char *d, unsigned *dl) {
 int dec_b(const unsigned char *s, unsigned sl, unsigned char *d, unsigned *dl) { return blob_cf(s, sl, d, dl); }
 EOF
 cc -O2 -o "$W/bench_blob" \
-    -DNAME_A='"stub blob zstd_d_cs (-Os, in use)"' -DNAME_B='"stub blob zstd_d_cf (-O2)"' \
+    -DNAME_A='"stub blob zstd_d_cs (-Os, small)"' -DNAME_B='"stub blob zstd_d_cf (-O2, fast)"' \
     "$here/bench_decoder.c" "$W/glue_blob.c" "$W/blob_cs.S" "$W/blob_cf.S" -lzstd
 
 # 2. same C source, host compiler, same -D flags as the stub build

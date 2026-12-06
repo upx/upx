@@ -16,32 +16,47 @@ misc/benchmark/zstd/startup.sh             # default: cmake python3 git bash xz
 misc/benchmark/zstd/decoder.sh             # default: cmake python3
 ```
 
-## Results, 2026-12-06
+## Results
 
 Intel Xeon E3-1245 v6 @ 3.70GHz, Linux, warm page cache, default UPX level.
 
-### Startup time (`startup.sh`)
+The amd64-linux.elf stub has two zstd decoders, built from
+`src/stub/src/c/zstd_d_c.c` with the stub compiler (gcc 3.4.4):
+
+| blob | build | code | used for |
+|---|---|---:|---|
+| `zstd_d_cs.S` (`ZSTD_DEC10`) | `-Os`, `UPX_ZSTD_FAST=0` | 6.2 KB | files up to 512 KiB, or `--small` |
+| `zstd_d_cf.S` (`ZSTD_DEC20`) | `-O2`, `UPX_ZSTD_FAST=1` | 20.9 KB | larger files |
+
+The fast decoder adds about 5.7 KB to a packed file (after the stub itself is
+compressed), which is why small files keep the small one: with the fast
+decoder, 16 KB programs and small shared libraries no longer compress.
+
+### Startup time (`startup.sh`), fast decoder for files over 512 KiB
 
 Median of at least 60 runs. "decomp ms" = start ms minus the unpacked binary.
 
 | binary | size | method | packed | start ms | decomp ms | MB/s |
 |---|---:|---|---:|---:|---:|---:|
-| cmake | 14.25 MB | nrv2e | 5.71 MB | 69.4 | 62.4 | 228 |
-| | | lzma | 4.15 MB | 294.3 | 287.4 | 50 |
-| | | zstd | 4.85 MB | 104.4 | 97.5 | 146 |
-| python3 | 7.48 MB | nrv2e | 3.05 MB | 31.3 | 30.4 | 246 |
-| | | lzma | 2.39 MB | 165.2 | 164.4 | 45 |
-| | | zstd | 2.88 MB | 50.3 | 49.5 | 151 |
-| git | 4.55 MB | nrv2e | 2.29 MB | 24.8 | 23.8 | 191 |
-| | | lzma | 1.88 MB | 126.2 | 125.3 | 36 |
-| | | zstd | 2.12 MB | 38.9 | 37.9 | 120 |
-| bash | 1.54 MB | nrv2e | 0.70 MB | 13.6 | 12.8 | 120 |
+| cmake | 14.25 MB | nrv2e | 5.71 MB | 69.3 | 62.4 | 228 |
+| | | lzma | 4.15 MB | 294.7 | 287.8 | 50 |
+| | | zstd | 4.85 MB | **42.0** | 35.1 | 406 |
+| python3 | 7.48 MB | nrv2e | 3.05 MB | 31.2 | 30.4 | 246 |
+| | | lzma | 2.39 MB | 165.0 | 164.2 | 46 |
+| | | zstd | 2.88 MB | **17.4** | 16.6 | 452 |
+| git | 4.55 MB | nrv2e | 2.29 MB | 24.7 | 23.8 | 191 |
+| | | lzma | 1.88 MB | 125.8 | 124.9 | 36 |
+| | | zstd | 2.13 MB | **13.5** | 12.6 | 361 |
+| bash | 1.54 MB | nrv2e | 0.70 MB | 13.6 | 12.9 | 120 |
 | | | lzma | 0.59 MB | 46.5 | 45.8 | 34 |
-| | | zstd | 0.68 MB | 19.0 | 18.2 | 85 |
+| | | zstd | 0.68 MB | **10.6** | 9.9 | 155 |
+| xz | 0.10 MB | nrv2e | 0.04 MB | 1.5 | 0.8 | 123 |
+| | | lzma | 0.04 MB | 3.7 | 3.0 | 34 |
+| | | zstd (small) | 0.05 MB | 2.0 | 1.3 | 76 |
 
-- zstd starts programs about 3x faster than lzma (3.0-3.3x on the larger
-  binaries) at 15-20% larger files.
-- zstd is 1.4-1.6x slower than nrv2e, with 7-15% smaller files.
+- For files over 512 KiB zstd starts programs 4.4-9.5x faster than lzma
+  and 1.3-1.8x faster than nrv2e, with files 3-15% smaller than nrv2e
+  and 13-21% larger than lzma.
 
 ### Decoder throughput (`decoder.sh`)
 
@@ -49,17 +64,22 @@ Best of 7 runs, input compressed with `zstd -15 --no-check`.
 
 | decoder | code size | cmake | python3 |
 |---|---:|---:|---:|
-| stub blob `zstd_d_cs` (`-Os`, gcc 3.4.4; in use) | 6.2 KB | 169 MB/s | 170 MB/s |
+| stub blob `zstd_d_cs` (`-Os`, small) | 6.2 KB | 169 MB/s | 170 MB/s |
+| stub blob `zstd_d_cf` (`-O2`, fast) | 20.9 KB | 574 MB/s | 591 MB/s |
 | host gcc 15 `-Os`, `UPX_ZSTD_FAST=0` | 6.7 KB | 168 MB/s | 169 MB/s |
 | host gcc 15 `-O2`, `UPX_ZSTD_FAST=1` | 21.9 KB | 758 MB/s | 802 MB/s |
 | system libzstd (reference) | - | 887 MB/s | 949 MB/s |
-| stub blob `zstd_d_cf` (`-O2`, gcc 3.4.4) | - | crashes | crashes |
 
-- The stub's in-process rate (about 170 MB/s) matches its end-to-end rate
-  (about 150 MB/s), so startup time is dominated by the small `-Os` decoder.
-- The fast build is 4.5x faster and within about 15% of libzstd. Estimated,
-  not measured: packed cmake would start in about 25-30 ms, faster than nrv2e,
-  for about 15 KB more stub code.
-- The prebuilt fast blob `zstd_d_cf.S` segfaults during decoding (a load
-  through a bad pointer). The same source built with a modern compiler works,
-  so the blob's build is at fault; it must be fixed before the stub can use it.
+- The fast stub blob is 3.4x faster than the small one. gcc 15 makes the
+  same source another 1.35x faster, but the stubs are built with gcc 3.4.4.
+
+### History
+
+Before 2026-12-06 (commit "stub: use the fast zstd decoder") the stub
+used only `zstd_d_cs`, and zstd started programs 1.4-1.6x slower than nrv2e
+(cmake 104.4 ms, python3 50.3 ms, git 38.9 ms, bash 19.0 ms). The prebuilt
+`zstd_d_cf.S` crashed: gcc 3.4.4 compiles `__builtin_ctzll` into a call of
+the libgcc helper `__ctzdi2`, which a raw stub blob cannot link. Upstream
+commit c2a612c made `zstd_d_c.c` use `bsf` for gcc < 4 on x86-64, and the
+blob build in `src/stub/src/arch/amd64/Makefile.extra` now fails if an
+object has relocations.
