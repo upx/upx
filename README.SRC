@@ -120,7 +120,13 @@ Testing
     Note that some packed Ubuntu 26.04 arm64 system libraries (libselinux,
     libpcre2-8) crash under qemu with every compression method.
 
-  - ctest does not cover --zstd on arm64; test it this way under qemu:
+  - ctest does not cover --zstd on arm64. misc/testsuite automates the
+    setup above and the tests below on an x86-64 Ubuntu host:
+      $ misc/testsuite/qemu_arm64_setup_root.sh WORKDIR  # downloads ~30 MB
+      $ misc/testsuite/qemu_arm64_zstd_test.sh build/release/upx WORKDIR
+    They need curl, sha256sum, dpkg-deb, apt-get, python3, clang with the
+    AArch64 target, and qemu-aarch64 (qemu-user); the test script exits
+    non-zero if any case fails. The tests, under qemu:
       - files up to 512 KiB (small decoder) and larger ones (fast
         decoder), with --zstd, --zstd --small and a few levels, plus
         --nrv2e and --lzma for comparison
@@ -130,7 +136,8 @@ Testing
         original, then "upx -t", "upx -d" and compare with the original
     A static PIE without DT_INIT (e.g. "ld -shared -e _start") is refused
     by every method ("need DT_INIT"), so link static test programs as
-    ET_EXEC.
+    ET_EXEC. The Ubuntu system libraries that crash when packed (see
+    above) are not part of the test script.
 
 
 Developer quick start
