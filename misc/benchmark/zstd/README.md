@@ -37,6 +37,7 @@ the arm64 stub compiler (gcc 4.9.2): 6.2 KB small and 16.9 KB fast
 (`src/stub/src/arch/arm64/v8/zstd_d_c{s,f}.S`). It has not been
 benchmarked; all numbers here are amd64. For correctness tests under
 qemu see `misc/testsuite/qemu_arm64_zstd_test.sh` and README.SRC.
+arm64-win64.pe links the same two decoders.
 
 ### Startup time (`startup.sh`), fast decoder for files over 512 KiB
 

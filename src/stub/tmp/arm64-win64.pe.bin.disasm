@@ -101,6 +101,34 @@ Disassembly of section PECALLLZ:
    0:   94000000        bl      0 <PECALLLZ>
                         0: R_AARCH64_CALL26     LZMA_ELF00
 
+Disassembly of section ZSTD_PROBE:
+
+0000000000000000 <ZSTD_PROBE>:
+   0:   910003e9        mov     x9, sp
+   4:   5280010a        mov     w10, #0x8                       // #8
+   8:   d1400529        sub     x9, x9, #0x1, lsl #12
+   c:   b940013f        ldr     wzr, [x9]
+  10:   7100054a        subs    w10, w10, #0x1
+  14:   54ffffa1        b.ne    8 <ZSTD_PROBE+0x8>
+
+Disassembly of section PECALLZS:
+
+0000000000000000 <PECALLZS>:
+   0:   94000000        bl      0 <PECALLZS>
+                        0: R_AARCH64_CALL26     ZSTD_S
+
+Disassembly of section PECALLZF:
+
+0000000000000000 <PECALLZF>:
+   0:   94000000        bl      0 <PECALLZF>
+                        0: R_AARCH64_CALL26     ZSTD_F
+
+Disassembly of section ZSTD_CHECK:
+
+0000000000000000 <ZSTD_CHECK>:
+   0:   34000040        cbz     w0, 8 <ucl_nrv2b_decompress_32+0x8>
+   4:   d4200000        brk     #0x0
+
 Disassembly of section PEMAIN10:
 
 0000000000000000 <PEMAIN10>:

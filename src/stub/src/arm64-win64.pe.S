@@ -139,6 +139,27 @@ section PECALL2E
 section PECALLLZ
         bl      lzma_decode
 
+// zstd: upx_zstd_decompress(src=x0, src_len=w1, dst=x2, &dst_len=x3) -> w0,
+// the same ABI as above (it ignores w4). The decoder reserves about 14 KiB
+// of stack at once (sub sp, sp, #0x3830), past the guard page that Windows
+// grows the stack with, so touch the next 32 KiB a page at a time first.
+section ZSTD_PROBE
+        mov     x9, sp
+        mov     w10, #8
+.Lzstd_probe:
+        sub     x9, x9, #0x1000
+        ldr     wzr, [x9]
+        subs    w10, w10, #1
+        b.ne    .Lzstd_probe
+section PECALLZS
+        bl      zstd_s                          // small decoder
+section PECALLZF
+        bl      zstd_f                          // fast decoder
+section ZSTD_CHECK                              // w0 != 0: corrupt data
+        cbz     w0, .Lzstd_ok
+        brk     #0
+.Lzstd_ok:
+
 section PEMAIN10
         add     sp, sp, #16                     // discard &u_len slot
 
@@ -331,9 +352,15 @@ section NRV2E
 #include "arch/arm64/v8/lzma_d.S"
 #undef NO_SYNC_CACHE
 
+// freestanding C decoders, see src/stub/src/c/zstd_d_c.c and
+// arch/arm64/v8/Makefile.extra; called by PECALLZF / PECALLZS above
 section         ZSTD_F
+        .balign 4
+zstd_f:  // -O2 UPX_ZSTD_FAST=1
 #include "arch/arm64/v8/zstd_d_cf.S"
 section         ZSTD_S
+        .balign 4
+zstd_s:  // -Os UPX_ZSTD_FAST=0
 #include "arch/arm64/v8/zstd_d_cs.S"
 
 // =============

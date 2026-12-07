@@ -9,8 +9,8 @@ Changes in 5.3.2 (XX XXX XXXX):
     than NRV (measured on amd64); --brute and --all-methods try it too
   * linux 64-bit ELF: --brute and --all-methods count the decompressor size
     when choosing the method
-  * win64/pe: '--zstd' for EXEs and DLLs, also tried by --brute and
-    --all-methods
+  * win64/pe: '--zstd' for amd64 and arm64 EXEs and DLLs, also tried by
+    --brute and --all-methods
   * bug fixes - see https://github.com/upx/upx/milestone/28
 
 Changes in 5.3.1 (26 Nov 2026):

@@ -60,7 +60,7 @@ SHORT DOCUMENTATION
 
 'upx program.exe' will compress a program or DLL. For best compression
 results try 'upx --best program.exe' or 'upx --brute program.exe'.
-For linux/amd64 and linux/arm64 ELF files and win64 EXEs and DLLs,
+For amd64 and arm64 Linux ELF files and win64 EXEs and DLLs,
 'upx --zstd program' trades a little compression for much faster
 decompression than LZMA; --brute also tries it, and
 'upx --brute --no-lzma program' picks between zstd and NRV.
