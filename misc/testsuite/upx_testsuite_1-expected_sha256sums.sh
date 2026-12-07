@@ -206,27 +206,15 @@ ce1b4f77702acd175c420784641c8bd793360c6f8834b304f2595c22a289208b *powerpc-linux.
 a8fb32cc97306c26d2ee74de1f1e133f41b739f6b6ee9a9c63efeca81da0a537 *powerpc-linux.elf/upx-3.95
 38b2cb653e0eeb749658992c23d1bfecfeb851e12c5b668f5fba19f0a4606421 *powerpc64le-linux.elf/upx-3.95
 "
+########## end .sha256sums.recreate
+
+# Builds with zstd (listed by "upx --version") also try --zstd with
+# --all-methods, and it wins for some files. Only those lines are listed
+# here: upx_testsuite_1.sh replaces them in the variable without __zstd.
+# Not part of the block above, so recreate that with a build without zstd.
 expected_sha256sums__t170_compress_all_methods_no_lzma_5_no_filter__zstd="\
 e39eb0585611a651716568c7cf377f6445436f2fe116226cee60448df5a81eb9 *amd64-linux.elf/upx-3.91
 088b34840ec07bdd551a4de3afdf821f71e0f3cd0314a7fc7ecb9418d97ad089 *amd64-linux.elf/upx-3.95
 642724c7be12bc0ac1ba61014930bf5e4bd033175f014aa03ae7f1e257f2549b *amd64-win64.pe/upx-3.95.exe
-072febe136505242ad45204d86df038e582e83a41d9b9269485c4932decce67d *arm-linux.elf/upx-3.95
-8d1706ab02013b536c3a4cec20d40a96591ffa45fdcb464ccd3f038567006d79 *arm-wince.pe/upx-3.91.exe
 800db169f689cf69127723296b96ce9462455b85489d3bc0a6e9fd5659f0c330 *arm64-linux.elf/upx-3.95
-20077b30f6d04c83dd3158fe93bc9bddc66f925e67a9ac4e566bfafdf9c779d1 *armeb-linux.elf/upx-3.91
-e6d3d6c67d1a3d9e79ebef867ede48c21537bac0ed01dbafa6381b1c07ebd479 *armeb-linux.elf/upx-3.95
-dda2c348c43741a1bd65049a8e7b51be1ebf873d215370ec002185c85390c168 *i386-dos32.djgpp2.coff/upx-3.91.exe
-560392427ded22f2f3fea59ef10e55d65cf841001e67b1e4558ef13514baa602 *i386-dos32.djgpp2.coff/upx-3.95.exe
-7e61b0e446525a954d29d101b5a47db06e8a793e44e2af903f24785676082ad7 *i386-linux.elf/upx-3.91
-5337771670a7a00abe70a9ae0037b9c9c2ad7a39d3890f9a0adc1072cea8e0e4 *i386-linux.elf/upx-3.95
-3510bc5627237752bedd275e73c42bc02cd46145ff916e7bccbdec663f763ee4 *i386-win32.pe/upx-3.91.exe
-ad47c7522167f6f7e47d495e1fa119431386ca5ea9bc16b6a4b9cb38cf9cd29f *i386-win32.pe/upx-3.95.exe
-1c999e5c6cded8c99a7f6b4595879893ae63d2af1388dc61dd8b4e3106676480 *m68k-atari.tos/upx-3.91.ttp
-797f86701bf52a527a06a6b96f21108ba166fd1f7e4a3939fb768d82d75a6d9d *mips-linux.elf/upx-3.95
-68d4a529f56a846d4754f7b09d7caa4dcb3940c6a3431027e368bd8629892b92 *mipsel-linux.elf/upx-3.91
-7bb1053ad47395f0bf9a6861442bd2a22a8daf6f8f02a625ed4772c1bcc4ddcf *mipsel-linux.elf/upx-3.95
-ce1b4f77702acd175c420784641c8bd793360c6f8834b304f2595c22a289208b *powerpc-linux.elf/upx-3.91
-a8fb32cc97306c26d2ee74de1f1e133f41b739f6b6ee9a9c63efeca81da0a537 *powerpc-linux.elf/upx-3.95
-38b2cb653e0eeb749658992c23d1bfecfeb851e12c5b668f5fba19f0a4606421 *powerpc64le-linux.elf/upx-3.95
 "
-########## end .sha256sums.recreate

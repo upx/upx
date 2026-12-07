@@ -208,9 +208,7 @@ testsuite_run_compress() {
 #
 # To ease maintenance of this script in case of updates this section
 # can be automatically re-created from the current checksums -
-# see call of function recreate_expected_sha256sums below. With a zstd
-# build it writes the __zstd variants (see expected_var) where they exist,
-# so merge its output with the one from a build without zstd.
+# see call of function recreate_expected_sha256sums below.
 #***********************************************************************
 
 recreate_expected_sha256sums() {
@@ -220,7 +218,7 @@ recreate_expected_sha256sums() {
     files='*/.sha256sums.current'
     for f in $files; do
         d=$(dirname "$f")
-        echo "$(expected_var "$d")="'"\' >> "$o"
+        echo "expected_sha256sums__${d}="'"\' >> "$o"
         cat "$f" >> "$o"
         echo '"' >> "$o"
     done
@@ -229,27 +227,25 @@ recreate_expected_sha256sums() {
 
 source "$argv0dir/upx_testsuite_1-expected_sha256sums.sh" || exit 1
 
-# Builds with zstd (listed by "upx --version") try --zstd in --all-methods
-# and pack some files differently; for such tests the expected checksums
-# are in expected_sha256sums__<testdir>__zstd.
-have_zstd=0
+# zstd builds: for each expected_sha256sums__*__zstd variable, replace the
+# lines of the same files in the variable without __zstd
 if "${run_upx[@]}" --version 2>/dev/null | grep -E '^zstd data compression library' >/dev/null; then
-    have_zstd=1
+    for z in $(compgen -A variable expected_sha256sums__ | grep '__zstd$'); do
+        v="${z%__zstd}"
+        r=$(Z="${!z}" awk '
+            BEGIN { n = split(ENVIRON["Z"], a, "\n"); for (i = 1; i <= n; i++) if (split(a[i], f, " ") == 2) m[f[2]] = a[i] }
+            ($2 in m) { $0 = m[$2]; delete m[$2] } { print }
+            END { for (k in m) { print "UPX-ERROR: '"$z"': " k " not in '"$v"'" > "/dev/stderr"; exit 1 } }' <<< "${!v}") || exit 1
+        printf -v "$v" '%s\n' "$r"
+    done
 fi
-expected_var() {
-    local v="expected_sha256sums__$1"
-    if [[ $have_zstd == 1 ]] && declare -p "${v}__zstd" >/dev/null 2>&1; then
-        v="${v}__zstd"
-    fi
-    echo "$v"
-}
 
 #***********************************************************************
 # decompression tests
 #***********************************************************************
 
 testdir=t010_decompressed
-mkdir $testdir; v=$(expected_var $testdir); echo -n "${!v}" >$testdir/.sha256sums.expected
+mkdir $testdir; v=expected_sha256sums__$testdir; echo -n "${!v}" >$testdir/.sha256sums.expected
 
 testsuite_header $testdir
 for f in "$upx_testsuite_SRCDIR"/files/packed/*/upx-3.9[15]*; do
@@ -263,7 +259,7 @@ testsuite_check_sha $testdir
 
 # run one pack+unpack step to canonicalize the files
 testdir=t020_canonicalized
-mkdir $testdir; v=$(expected_var $testdir); echo -n "${!v}" >$testdir/.sha256sums.expected
+mkdir $testdir; v=expected_sha256sums__$testdir; echo -n "${!v}" >$testdir/.sha256sums.expected
 
 testsuite_header $testdir
 for f in t010_decompressed/*/*; do
@@ -284,43 +280,43 @@ testsuite_check_sha $testdir
 
 if [[ $UPX_TESTSUITE_LEVEL -ge 2 ]]; then
 testdir=t110_compress_ucl_nrv2b_3_no_filter
-mkdir $testdir; v=$(expected_var $testdir); echo -n "${!v}" >$testdir/.sha256sums.expected
+mkdir $testdir; v=expected_sha256sums__$testdir; echo -n "${!v}" >$testdir/.sha256sums.expected
 time testsuite_run_compress --nrv2b -3 --no-filter
 fi
 
 if [[ $UPX_TESTSUITE_LEVEL -ge 3 ]]; then
 testdir=t120_compress_ucl_nrv2d_3_no_filter
-mkdir $testdir; v=$(expected_var $testdir); echo -n "${!v}" >$testdir/.sha256sums.expected
+mkdir $testdir; v=expected_sha256sums__$testdir; echo -n "${!v}" >$testdir/.sha256sums.expected
 time testsuite_run_compress --nrv2d -3 --no-filter
 fi
 
 if [[ $UPX_TESTSUITE_LEVEL -ge 4 ]]; then
 testdir=t130_compress_ucl_nrv2e_3_no_filter
-mkdir $testdir; v=$(expected_var $testdir); echo -n "${!v}" >$testdir/.sha256sums.expected
+mkdir $testdir; v=expected_sha256sums__$testdir; echo -n "${!v}" >$testdir/.sha256sums.expected
 time testsuite_run_compress --nrv2e -3 --no-filter
 fi
 
 if [[ $UPX_TESTSUITE_LEVEL -ge 5 ]]; then
 testdir=t140_compress_lzma_2_no_filter
-mkdir $testdir; v=$(expected_var $testdir); echo -n "${!v}" >$testdir/.sha256sums.expected
+mkdir $testdir; v=expected_sha256sums__$testdir; echo -n "${!v}" >$testdir/.sha256sums.expected
 time testsuite_run_compress --lzma -2 --no-filter
 fi
 
 if [[ $UPX_TESTSUITE_LEVEL -ge 6 ]]; then
 testdir=t150_compress_ucl_2_all_filters
-mkdir $testdir; v=$(expected_var $testdir); echo -n "${!v}" >$testdir/.sha256sums.expected
+mkdir $testdir; v=expected_sha256sums__$testdir; echo -n "${!v}" >$testdir/.sha256sums.expected
 time testsuite_run_compress -2 --all-filters
 fi
 
 if [[ $UPX_TESTSUITE_LEVEL -ge 7 ]]; then
 testdir=t160_compress_all_methods_1_no_filter
-mkdir $testdir; v=$(expected_var $testdir); echo -n "${!v}" >$testdir/.sha256sums.expected
+mkdir $testdir; v=expected_sha256sums__$testdir; echo -n "${!v}" >$testdir/.sha256sums.expected
 time testsuite_run_compress --all-methods -1 --no-filter
 fi
 
 if [[ $UPX_TESTSUITE_LEVEL -ge 8 ]]; then
 testdir=t170_compress_all_methods_no_lzma_5_no_filter
-mkdir $testdir; v=$(expected_var $testdir); echo -n "${!v}" >$testdir/.sha256sums.expected
+mkdir $testdir; v=expected_sha256sums__$testdir; echo -n "${!v}" >$testdir/.sha256sums.expected
 time testsuite_run_compress --all-methods --no-lzma -5 --no-filter
 fi
 
