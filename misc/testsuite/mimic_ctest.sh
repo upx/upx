@@ -126,14 +126,8 @@ fo="--force-overwrite"
 "${run_upx[@]}" -3 --nrv2d       "${upx_self_exe}" ${fo} -o upx-packed-nrv2d${exe}
 "${run_upx[@]}" -3 --nrv2e       "${upx_self_exe}" ${fo} -o upx-packed-nrv2e${exe}
 "${run_upx[@]}" -1 --lzma        "${upx_self_exe}" ${fo} -o upx-packed-lzma${exe}
-
-# --zstd: amd64-linux.elf only, and only if built with zstd
-packed_zstd=()
-if "${run_upx[@]}" --version | grep -E '^zstd data compression library' >/dev/null &&
-   "${run_upx[@]}" --fileinfo "${upx_self_exe}" | grep -E '\[amd64-linux\.elf,' >/dev/null; then
-    "${run_upx[@]}" -3 --zstd "${upx_self_exe}" ${fo} -o upx-packed-zstd${exe}
-    packed_zstd=(upx-packed-zstd${exe})
-fi
+"${run_upx[@]}" -3 --zstd        "${upx_self_exe}" ${fo} -o upx-packed-zstd${exe}
+packed_zstd=(upx-packed-zstd${exe})
 
 packed_exact=()
 if "${run_upx[@]}" --fileinfo "${upx_self_exe}" | grep -E '\[[^]]*-win(32|64)\.pe,' >/dev/null; then
@@ -196,8 +190,7 @@ fi
 
 if [[ $UPX_CONFIG_DISABLE_EXHAUSTIVE_TESTS != ON ]]; then
     set +x
-    methods=(nrv2b nrv2d nrv2e lzma)
-    (( ${#packed_zstd[@]} )) && methods+=(zstd) # normal: fast decoder; --small: small decoder
+    methods=(nrv2b nrv2d nrv2e lzma zstd)
     for method in "${methods[@]}"; do
         for level in 1 2 3 4 5 6 7; do
             for small in normal small; do
