@@ -484,8 +484,10 @@ NOTES FOR THE SUPPORTED EXECUTABLE FORMATS
     Zstandard compression (linux/amd64 and linux/arm64 only)
 
       For amd64 and arm64 ELF executables and shared libraries, --zstd selects
-      Zstandard. It is not tried by --brute or --all-methods, so
-      it must be given explicitly; other formats refuse it.
+      Zstandard; other formats refuse it. --brute and --all-methods try it
+      too and keep the method with the smallest file, counting the size of
+      its decompressor. As LZMA usually wins there, use --brute --no-lzma
+      to choose between zstd and NRV only.
 
       Compared to NRV, files are a few percent smaller, and compared to
       LZMA, they are about 15% larger. Decompression at program start is

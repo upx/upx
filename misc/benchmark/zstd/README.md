@@ -79,6 +79,25 @@ Best of 7 runs, input compressed with `zstd -15 --no-check`.
 - The fast stub blob is 3.4x faster than the small one. gcc 15 makes the
   same source another 1.35x faster, but the stubs are built with gcc 3.4.4.
 
+### Method choice with `--brute`
+
+`--brute` and `--all-methods` also try zstd and keep the smallest file,
+counting the stub with its decompressor. Same host, packed sizes in bytes:
+
+| binary | size | `--best --nrv2e` | `--best --lzma` | `--best --zstd` | `--brute` | `--brute --no-lzma` |
+|---|---:|---:|---:|---:|---|---|
+| true | 35 KB | **14728** | 14888 | 25784 | nrv2e | nrv2e |
+| gzip | 98 KB | 56340 | **52052** | 57400 | lzma | nrv2e |
+| bash | 1.5 MB | 699032 | **588044** | 630932 | lzma | zstd |
+| git | 4.6 MB | 2244528 | **1875392** | 1975588 | lzma | zstd |
+| python3.14 | 7.5 MB | 2981516 | **2392816** | 2583828 | lzma | zstd |
+
+Each `--brute` result equals the smallest single-method size, so LZMA wins
+plain `--brute`; `--brute --no-lzma` chooses zstd for larger files, where
+its smaller data outweighs the larger decoder. Before zstd was added,
+`--brute` compared only the compressed data and picked lzma for `true`
+(14888 bytes).
+
 ### History
 
 Before 2026-12-06 (commit "stub: use the fast zstd decoder") the stub
