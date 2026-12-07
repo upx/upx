@@ -268,7 +268,9 @@ endif()
 # internal settings; these may change in a future versions
 set(UPX_CONFIG_DISABLE_THREADS ON) # multithreading is currently not used; maybe in UPX version 6
 set(UPX_CONFIG_DISABLE_BZIP2 ON)   # bzip2 is currently not used; we might need it to decompress linux kernels
-set(UPX_CONFIG_DISABLE_ZSTD OFF)   # zstd library is built and linked; not yet used as a packing method
+# zstd: --zstd method for amd64/arm64 linux ELF and win64 PE; ON builds without it,
+# like the MSVC "build by hand" CI job (-DWITH_ZSTD=0)
+option(UPX_CONFIG_DISABLE_ZSTD "Do not build with zstd." OFF)
 
 upx_cmake_include_hook(4_targets)
 
