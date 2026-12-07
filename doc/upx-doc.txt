@@ -138,8 +138,8 @@ OPTIONS
 
     --no-lzma: do not use LZMA compression
 
-    --zstd: use Zstandard [linux/amd64 and linux/arm64 only; decompresses
-    much faster than LZMA, compresses better than NRV]
+    --zstd: use Zstandard [linux/amd64, linux/arm64 and win64/pe only;
+    decompresses much faster than LZMA, compresses better than NRV]
 
     --brute: try all available compression methods & filters [slow]
 
@@ -186,10 +186,11 @@ COMPRESSION LEVELS & TUNING
         (Note that --lzma is automatically enabled by --all-methods and
         --brute, use --no-lzma to override.)
 
-    *   For linux/amd64 and linux/arm64 executables and shared libraries
-        there's --zstd, which compresses better than NRV and decompresses
-        much faster than LZMA. For large programs it even starts them faster
-        than NRV. See the L/"NOTES FOR LINUX [general]"> section below.
+    *   For linux/amd64, linux/arm64 and win64/pe executables, shared
+        libraries and DLLs there's --zstd, which compresses better than NRV
+        and decompresses much faster than LZMA. For large programs it even
+        starts them faster than NRV. See the L/"NOTES FOR LINUX [general]">
+        and L/"NOTES FOR WIN32/PE"> sections below.
 
     *   Try if --overlay=strip works.
 
@@ -790,6 +791,12 @@ NOTES FOR THE SUPPORTED EXECUTABLE FORMATS
     program data. Older versions of UPX reject PE files packed with --exact
     rather than unpacking them without the byte-identity guarantee.
     Relocation stripping is incompatible with exact mode.
+
+    For win64/pe (amd64) EXEs and DLLs, --zstd selects Zstandard, as
+    described in the Linux notes: small files and --small get a compact
+    decompressor, files over 512 KiB a fast one, and --brute and
+    --all-methods try it too. The decompressor is stored uncompressed in PE
+    files, so the fast one adds about 14 KiB.
 
     Exact mode does not currently support EFI or WinCE ARM images, PE files
     without raw-backed sections, overlapping raw or virtual section data, or

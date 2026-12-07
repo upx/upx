@@ -231,10 +231,50 @@ section         LZMA_TAIL
                 leave
                 pop     rax
 
+// zstd: C-coded upx_zstd_decompress(src, src_len, dst, &dst_len) in
+// arch/amd64/zstd_d_c{s,f}.S, compiled for the SysV ABI (args in rdi, rsi,
+// rdx, rcx; rbx, rbp, r12-r15 preserved). The blobs use no xmm registers
+// and no red zone. buildLoader picks ZSTD_CALLS+ZSTD_S (small decoder)
+// or ZSTD_CALLF+ZSTD_F (fast decoder).
+section         ZSTD_HEAD
+                push    rbp
+                mov     rbp, rsp
+                and     rsp, -16
+                // The decoder keeps ~14 KiB of work memory on the stack and
+                // allocates it at once, but Windows commits the stack one
+                // guard page at a time: touch each page first (32 KiB).
+                mov     rax, rsp
+                mov     ecx, 8
+zstd_probe:
+                sub     rax, 0x1000
+                test    [rax], eax
+                loop    zstd_probe
+                mov     eax, IMM32(zstd_u_len)
+                push    rax             // dst_len: in capacity, out size
+                mov     rcx, rsp        // arg4 = &dst_len
+                push    rax             // keep rsp 16-byte aligned at the call
+                mov     rdx, rdi        // arg3 = dst
+                mov     rdi, rsi        // arg1 = src
+                mov     esi, IMM32(zstd_c_len) // arg2 = src_len
+section         ZSTD_CALLS
+                call    zstd_s
+                jmp     zstd_tail
+section         ZSTD_CALLF
+                call    zstd_f
+                jmp     zstd_tail
 section         ZSTD_F
+zstd_f:
 #include "arch/amd64/zstd_d_cf.S"
 section         ZSTD_S
+zstd_s:
 #include "arch/amd64/zstd_d_cs.S"
+section         ZSTD_TAIL
+zstd_tail:
+                test    eax, eax
+                jz      zstd_ok
+                ud2                     // corrupt data: stop, do not run it
+zstd_ok:
+                leave
 
 // =============
 section         PEMAIN10

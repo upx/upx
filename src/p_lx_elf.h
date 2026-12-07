@@ -49,7 +49,6 @@ protected:
     virtual const int *getCompressionMethods(int method, int level) const override;
     bool zstd_small_decoder() const;  // choose ZSTD_DEC10 (small) or ZSTD_DEC20 (fast)
     char const *zstd_loader_sections() const;
-    int const *zstd_compression_methods(int method, int level) const;
 
     // All other virtual functions in this class must be pure virtual
     // because they depend on Elf32 or Elf64 data structures, which differ.

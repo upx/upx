@@ -308,7 +308,7 @@ void show_help(int verbose) {
         con_fprintf(f,
                     "  --lzma              try LZMA [slower but tighter than NRV]\n"
 #if (WITH_ZSTD)
-                    "  --zstd              use Zstandard [linux/amd64 and linux/arm64 only]\n"
+                    "  --zstd              use Zstandard [linux/amd64, linux/arm64, win64/pe]\n"
 #endif
                     "  --brute             try all available compression methods & filters [slow]\n"
                     "  --ultra-brute       try even more compression variants [very slow]\n"

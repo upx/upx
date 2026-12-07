@@ -220,6 +220,8 @@ public:
 protected:
     const int *getDefaultCompressionMethods_8(int method, int level, int small = -1) const;
     const int *getDefaultCompressionMethods_le32(int method, int level, int small = -1) const;
+    // le32 plus M_ZSTD, for formats with a zstd decoder in the stub
+    const int *getDefaultCompressionMethods_le32_zstd(int method, int level, int small = -1) const;
     int prepareMethods(int *methods, int ph_method, const int *all_methods) const;
     virtual const char *getDecompressorSections() const;
     virtual unsigned getDecompressorWrkmemSize() const;

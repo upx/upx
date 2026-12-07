@@ -203,8 +203,8 @@ the terminal output
 .PP
 \&\fB\-\-no\-lzma\fR: do not use LZMA compression
 .PP
-\&\fB\-\-zstd\fR: use Zstandard [linux/amd64 and linux/arm64 only; decompresses
-much faster than LZMA, compresses better than NRV]
+\&\fB\-\-zstd\fR: use Zstandard [linux/amd64, linux/arm64 and win64/pe only;
+decompresses much faster than LZMA, compresses better than NRV]
 .PP
 \&\fB\-\-brute\fR: try all available compression methods & filters [slow]
 .PP
@@ -251,10 +251,10 @@ to use it for large files.
 (Note that \fB\-\-lzma\fR is automatically enabled by \fB\-\-all\-methods\fR and
 \&\fB\-\-brute\fR, use \fB\-\-no\-lzma\fR to override.)
 .IP \(bu 4
-For linux/amd64 and linux/arm64 executables and shared libraries there's \fB\-\-zstd\fR,
+For linux/amd64, linux/arm64 and win64/pe executables, shared libraries and DLLs there's \fB\-\-zstd\fR,
 which compresses better than NRV and decompresses much faster than LZMA.
 For large programs it even starts them faster than NRV.
-See the L/"NOTES FOR LINUX [general]"> section below.
+See the L/"NOTES FOR LINUX [general]"> and L/"NOTES FOR WIN32/PE"> sections below.
 .IP \(bu 4
 Try if \fB\-\-overlay=strip\fR works.
 .IP \(bu 4
@@ -910,6 +910,12 @@ can increase the packed size; this information is compressed along with
 the program data. Older versions of \fBUPX\fR reject PE files packed with
 \&\fB\-\-exact\fR rather than unpacking them without the byte-identity guarantee.
 Relocation stripping is incompatible with exact mode.
+.PP
+For win64/pe (amd64) EXEs and DLLs, \fB\-\-zstd\fR selects Zstandard, as
+described in the Linux notes: small files and \fB\-\-small\fR get a compact
+decompressor, files over 512 KiB a fast one, and \fB\-\-brute\fR and
+\&\fB\-\-all\-methods\fR try it too. The decompressor is stored uncompressed in
+PE files, so the fast one adds about 14 KiB.
 .PP
 Exact mode does not currently support EFI or WinCE ARM images, PE files
 without raw-backed sections, overlapping raw or virtual section data, or
