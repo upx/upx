@@ -154,7 +154,7 @@ if(UPX_TEST_ZSTD)
     set(zs "$<TARGET_FILE:upx-test-zstd-small>")
     upx_add_test(upx-zstd-small-pack       upx --zstd "${zs}" ${fo} -o upx-zstd-small-packed${exe})
     upx_add_test(upx-zstd-small-pack-small upx --zstd --small "${zs}" ${fo} -o upx-zstd-small-packed-small${exe})
-    upx_add_test(upx-zstd-small-decoder    "${CMAKE_COMMAND}" -DAUTO=upx-zstd-small-packed${exe}
+    upx_add_test(upx-zstd-small-decoder    "${CMAKE_COMMAND}" "-DINPUT=${zs}" -DAUTO=upx-zstd-small-packed${exe}
                  -DSMALL=upx-zstd-small-packed-small${exe}
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/misc/cmake/zstd_check_small_decoder.cmake")
     upx_add_test(upx-zstd-small-test       upx -t upx-zstd-small-packed${exe} upx-zstd-small-packed-small${exe})

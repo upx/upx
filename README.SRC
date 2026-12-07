@@ -92,7 +92,9 @@ Testing
     and level, then list, test, unpack, compare and run it. On amd64 Linux
     with zstd built in they also cover --zstd, including
     misc/testsuite/zstd_small.c, which checks that small files get the
-    small zstd decoder.
+    small zstd decoder. That test program is linked with -s and must stay
+    below 512 KiB; with a static libc carrying debug info (zig cc for
+    x86_64-linux-musl) it would be about 970 KB unstripped.
 
   - Run the full ctest set after a change: with a filter such as
     "ctest -R zstd" the upx-compare-* tests compare against upx-unpacked
@@ -101,6 +103,19 @@ Testing
   - misc/testsuite/mimic_ctest.sh runs the same self-pack tests without
     CMake, e.g. under an emulator; "make run-testsuite" runs the separate
     upx-testsuite (see step 13 below).
+
+  - The CI job job-linux-zigcc (.github/workflows/ci.yml) builds with
+    "zig cc" for many targets; to reproduce e.g. x86_64-linux-musl
+    locally, unpack the Zig release the job uses, apply
+    misc/patches/zig/0001-x.patch, and create the zig-cc, zig-cxx, zig-ar
+    and zig-ranlib wrapper scripts in a directory on $PATH, as the job
+    does in ~/.local/bin; then:
+      $ export ZIG_TARGET=x86_64-linux-musl ZIG_PIC= ZIG_FLAGS=
+      $ make UPX_XTARGET=zig/$ZIG_TARGET xtarget/release CC=zig-cc \
+          CXX=zig-cxx CMAKE_AR=$HOME/.local/bin/zig-ar \
+          CMAKE_RANLIB=$HOME/.local/bin/zig-ranlib
+      $ make build/zig/$ZIG_TARGET/release+test
+    (CMAKE_AR and CMAKE_RANLIB need the full paths of the wrappers.)
 
   - Other architectures can be tested on an x86-64 Linux host with
     qemu-user and a target root directory, no root access needed; e.g.
