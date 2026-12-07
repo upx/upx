@@ -481,9 +481,10 @@ if(NOT CMAKE_CROSSCOMPILING OR CMAKE_CROSSCOMPILING_EMULATOR)
             if(GNU_FRONTEND)
                 target_compile_options(upx-test-zstd-small PRIVATE ${warn_Wall} ${warn_Werror})
             endif()
-            # must stay below 512 KiB to get the small decoder; a static libc
-            # with debug info (e.g. zig cc -target x86_64-linux-musl) adds ~900 KB
-            target_link_options(upx-test-zstd-small PRIVATE -s)
+            # must stay below 512 KiB to get the small decoder, so no C library:
+            # a static one can be bigger than that (see zstd_small.c)
+            target_compile_options(upx-test-zstd-small PRIVATE -ffreestanding -fno-stack-protector)
+            target_link_options(upx-test-zstd-small PRIVATE -nostdlib -static -s)
         endif()
         # IMPORTANT NOTE: these tests can only work if the host executable format
         #   is supported by UPX!
