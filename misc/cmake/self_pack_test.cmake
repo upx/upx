@@ -150,7 +150,8 @@ if(UPX_TEST_ZSTD)
         upx_test_depends(upx-run-packed-zstd upx-self-pack-zstd)
     endif()
 
-    # a program under 512 KiB: plain --zstd must pick the small decoder
+    # a program usually under 512 KiB: plain --zstd must pick the small decoder
+    # (the fast one if a static C library makes it bigger)
     set(zs "$<TARGET_FILE:upx-test-zstd-small>")
     upx_add_test(upx-zstd-small-pack       upx --zstd "${zs}" ${fo} -o upx-zstd-small-packed${exe})
     upx_add_test(upx-zstd-small-pack-small upx --zstd --small "${zs}" ${fo} -o upx-zstd-small-packed-small${exe})

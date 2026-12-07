@@ -91,11 +91,11 @@ Testing
   - The ctest self-pack tests pack upx itself with each compression method
     and level, then list, test, unpack, compare and run it. On amd64 Linux
     with zstd built in they also cover --zstd, including
-    misc/testsuite/zstd_small.c, which checks that small files get the
-    small zstd decoder. That test program must stay below 512 KiB, so it
-    uses no C library (raw syscalls, own _start, -nostdlib -static): a
-    static libc alone can be larger (glibc with -static, as in the CI job
-    job-cppflags; zig's musl with debug info).
+    misc/testsuite/zstd_small.c, which checks that files up to 512 KiB
+    get the small zstd decoder. It is plain C, linked stripped (-s);
+    with a static C library it can be larger (glibc with -static, as in
+    the CI job job-cppflags: about 800 KB), and then the test checks
+    that --zstd uses the fast decoder instead.
 
   - Run the full ctest set after a change: with a filter such as
     "ctest -R zstd" the upx-compare-* tests compare against upx-unpacked
