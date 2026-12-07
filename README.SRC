@@ -126,6 +126,13 @@ Testing
     commits stack pages more freely than Windows, so the stack probing in
     the zstd glue (amd64-win64.pe.S, ZSTD_HEAD) needs real Windows.
 
+  - arm64 win64/pe: "zig cc -target aarch64-windows-gnu" builds test
+    files; pack, "upx -t" and unpack work as above, but nothing here runs
+    them. The stub's zstd glue (arm64-win64.pe.S: ZSTD_PROBE, PECALLZS or
+    PECALLZF, ZSTD_CHECK) is plain AArch64 code: copied into a small Linux
+    program with the decoder it runs under qemu-aarch64. Running packed
+    files, and with it the stack probing, needs Windows on arm64.
+
   - Other architectures can be tested on an x86-64 Linux host with
     qemu-user and a target root directory, no root access needed; e.g.
     for arm64 on Ubuntu:
