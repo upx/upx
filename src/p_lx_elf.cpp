@@ -1216,25 +1216,6 @@ PackLinuxElf::getCompressionMethods(int method, int level) const
     return Packer::getDefaultCompressionMethods_le32(method, level);
 }
 
-// amd64 and arm64: M_ZSTD on request (--zstd), and as a candidate of M_ALL
-// (--brute, --all-methods), which then keeps the smallest total size.
-int const *
-PackLinuxElf::zstd_compression_methods(int method, int level) const
-{
-#if (WITH_ZSTD)
-    // getDefaultCompressionMethods_le32() m_all plus M_ZSTD before
-    // M_ULTRA_BRUTE; keep in sync
-    static const int m_all[] = {M_NRV2B_LE32, M_NRV2D_LE32, M_NRV2E_LE32, M_LZMA, M_ZSTD,
-                                M_ULTRA_BRUTE, M_LZMA | 0x00300, M_LZMA | 0x40700, M_END};
-    static const int m_zstd[] = {M_ZSTD, M_END};
-    if (M_IS_ZSTD(method))
-        return m_zstd;
-    if (method == M_ALL)
-        return m_all;
-#endif
-    return PackLinuxElf::getCompressionMethods(method, level);
-}
-
 int const *
 PackLinuxElf32armLe::getCompressionMethods(int method, int level) const
 {
@@ -1300,7 +1281,7 @@ PackLinuxElf::zstd_loader_sections() const
 int const *
 PackLinuxElf64amd::getCompressionMethods(int method, int level) const
 {
-    return zstd_compression_methods(method, level);
+    return Packer::getDefaultCompressionMethods_le32_zstd(method, level);
 }
 
 int const *
@@ -1315,7 +1296,7 @@ PackLinuxElf64amd::getFilters() const
 int const *
 PackLinuxElf64arm::getCompressionMethods(int method, int level) const
 {
-    return zstd_compression_methods(method, level);
+    return Packer::getDefaultCompressionMethods_le32_zstd(method, level);
 }
 
 int const *

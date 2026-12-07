@@ -140,7 +140,7 @@ Copyright (c) 1996-2026 Markus Oberhumer, Laszlo Molnar &amp; John Reiser
 
 <p><b>--no-lzma</b>: do not use LZMA compression</p>
 
-<p><b>--zstd</b>: use Zstandard [linux/amd64 and linux/arm64 only; decompresses much faster than LZMA, compresses better than NRV]</p>
+<p><b>--zstd</b>: use Zstandard [linux/amd64, linux/arm64 and win64/pe only; decompresses much faster than LZMA, compresses better than NRV]</p>
 
 <p><b>--brute</b>: try all available compression methods &amp; filters [slow]</p>
 
@@ -188,7 +188,7 @@ Copyright (c) 1996-2026 Markus Oberhumer, Laszlo Molnar &amp; John Reiser
 <p>(Note that <b>--lzma</b> is automatically enabled by <b>--all-methods</b> and <b>--brute</b>, use <b>--no-lzma</b> to override.)</p>
 
 </li>
-<li><p>For linux/amd64 and linux/arm64 executables and shared libraries there&#39;s <b>--zstd</b>, which compresses better than NRV and decompresses much faster than LZMA. For large programs it even starts them faster than NRV. See the L/&quot;NOTES FOR LINUX [general]&quot;&gt; section below.</p>
+<li><p>For linux/amd64, linux/arm64 and win64/pe executables, shared libraries and DLLs there&#39;s <b>--zstd</b>, which compresses better than NRV and decompresses much faster than LZMA. For large programs it even starts them faster than NRV. See the L/&quot;NOTES FOR LINUX [general]&quot;&gt; and L/&quot;NOTES FOR WIN32/PE&quot;&gt; sections below.</p>
 
 </li>
 <li><p>Try if <b>--overlay=strip</b> works.</p>
@@ -755,6 +755,8 @@ boot disks.
 <p>The PE support in <b>UPX</b> is quite stable now, but probably there are still some incompatibilities with some files.</p>
 
 <p>Normally, unpacking rebuilds parts of a PE file, so the result may not be byte-identical to the original. Use <b>--exact</b> when compressing if every byte needs to be restored. Retaining the original representation can increase the packed size; this information is compressed along with the program data. Older versions of <b>UPX</b> reject PE files packed with <b>--exact</b> rather than unpacking them without the byte-identity guarantee. Relocation stripping is incompatible with exact mode.</p>
+
+<p>For win64/pe (amd64) EXEs and DLLs, <b>--zstd</b> selects Zstandard, as described in the Linux notes: small files and <b>--small</b> get a compact decompressor, files over 512 KiB a fast one, and <b>--brute</b> and <b>--all-methods</b> try it too. The decompressor is stored uncompressed in PE files, so the fast one adds about 14 KiB.</p>
 
 <p>Exact mode does not currently support EFI or WinCE ARM images, PE files without raw-backed sections, overlapping raw or virtual section data, or raw data extending beyond the aligned virtual end of the last section.</p>
 

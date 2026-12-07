@@ -1079,6 +1079,43 @@ Disassembly of section LZMA_TAIL:
    0:   c9                      leave
    1:   58                      pop    rax
 
+Disassembly of section ZSTD_HEAD:
+
+0000000000000000 <ZSTD_HEAD>:
+   0:   55                      push   rbp
+   1:   48 89 e5                mov    rbp,rsp
+   4:   48 83 e4 f0             and    rsp,0xfffffffffffffff0
+   8:   48 89 e0                mov    rax,rsp
+   b:   b9 08 00 00 00          mov    ecx,0x8
+  10:   48 2d 00 10 00 00       sub    rax,0x1000
+  16:   85 00                   test   DWORD PTR [rax],eax
+  18:   e2 f6                   loop   10 <ZSTD_HEAD+0x10>
+  1a:   b8 00 00 00 80          mov    eax,0x80000000
+                        1b: R_X86_64_32 zstd_u_len+0x80000000
+  1f:   50                      push   rax
+  20:   48 89 e1                mov    rcx,rsp
+  23:   50                      push   rax
+  24:   48 89 fa                mov    rdx,rdi
+  27:   48 89 f7                mov    rdi,rsi
+  2a:   be 00 00 00 80          mov    esi,0x80000000
+                        2b: R_X86_64_32 zstd_c_len+0x80000000
+
+Disassembly of section ZSTD_CALLS:
+
+0000000000000000 <ZSTD_CALLS>:
+   0:   e8 00 00 00 00          call   5 <ZSTD_CALLS+0x5>
+                        1: R_X86_64_PC32        ZSTD_S-0x4
+   5:   e9 00 00 00 00          jmp    a <byname>
+                        6: R_X86_64_PC32        ZSTD_TAIL-0x4
+
+Disassembly of section ZSTD_CALLF:
+
+0000000000000000 <ZSTD_CALLF>:
+   0:   e8 00 00 00 00          call   5 <ZSTD_CALLF+0x5>
+                        1: R_X86_64_PC32        ZSTD_F-0x4
+   5:   e9 00 00 00 00          jmp    a <byname>
+                        6: R_X86_64_PC32        ZSTD_TAIL-0x4
+
 Disassembly of section ZSTD_F:
 
 0000000000000000 <ZSTD_F>:
@@ -8888,6 +8925,14 @@ Disassembly of section ZSTD_S:
     183d:       41 5e                   pop    r14
     183f:       41 5f                   pop    r15
     1841:       c3                      ret
+
+Disassembly of section ZSTD_TAIL:
+
+0000000000000000 <ZSTD_TAIL>:
+   0:   85 c0                   test   eax,eax
+   2:   74 02                   je     6 <ZSTD_TAIL+0x6>
+   4:   0f 0b                   ud2
+   6:   c9                      leave
 
 Disassembly of section PEMAIN10:
 

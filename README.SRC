@@ -117,6 +117,14 @@ Testing
       $ make build/zig/$ZIG_TARGET/release+test
     (CMAKE_AR and CMAKE_RANLIB need the full paths of the wrappers.)
 
+  - win64/pe can be tested on Linux: "zig cc -target x86_64-windows-gnu"
+    builds test EXEs and DLLs, and wine runs them. Pack with --exact to
+    compare unpacked files byte by byte; without it unpacking rebuilds
+    parts of the PE headers. "upx -t" and unpacking use the zstd library,
+    not the stub decoder: only running a packed file tests the stub. Wine
+    commits stack pages more freely than Windows, so the stack probing in
+    the zstd glue (amd64-win64.pe.S, ZSTD_HEAD) needs real Windows.
+
   - Other architectures can be tested on an x86-64 Linux host with
     qemu-user and a target root directory, no root access needed; e.g.
     for arm64 on Ubuntu:

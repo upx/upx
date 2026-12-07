@@ -53,7 +53,7 @@ PackW64PeAmd64::~PackW64PeAmd64() noexcept {}
 
 const int *PackW64PeAmd64::getCompressionMethods(int method, int level) const {
     bool small = ih.codesize + ih.datasize <= 256 * 1024;
-    return Packer::getDefaultCompressionMethods_le32(method, level, small);
+    return Packer::getDefaultCompressionMethods_le32_zstd(method, level, small);
 }
 
 const int *PackW64PeAmd64::getFilters() const {
@@ -101,6 +101,10 @@ void PackW64PeAmd64::buildLoader(const Filter *ft) {
               // LZMA_ELF00 has inner "enter" (push rbp; mov rsp,rbp)
               // LZMA_TAIL  has inner 'leave' (mov rbp,rsp; pop rbp)
               M_IS_LZMA(ph.method) ? "LZMA_HEAD,LZMA_ELF00,LZMA_DEC20,LZMA_TAIL"
+              // small decoder for files up to 512 KiB or with --small, like ELF
+              : M_IS_ZSTD(ph.method) ? (opt->small > 0 || file_size <= 512 * 1024
+                                            ? "ZSTD_HEAD,ZSTD_CALLS,ZSTD_S,ZSTD_TAIL"
+                                            : "ZSTD_HEAD,ZSTD_CALLF,ZSTD_F,ZSTD_TAIL")
 
               : M_IS_NRV2B(ph.method) ? "NRV_HEAD,NRV2B"
               : M_IS_NRV2D(ph.method) ? "NRV_HEAD,NRV2D"
@@ -217,6 +221,10 @@ void PackW64PeAmd64::defineSymbols(unsigned ncsection, unsigned upxsection, unsi
         if (linker->findSymbol("lzma_u_len", false)) {
             linker->defineSymbol("lzma_u_len", ph.u_len);
         }
+    }
+    if (M_IS_ZSTD(ph.method)) {
+        linker->defineSymbol("zstd_c_len", ph.c_len);
+        linker->defineSymbol("zstd_u_len", ph.u_len);
     }
     linker->defineSymbol("filter_buffer_start", ih.codebase - rvamin);
 
