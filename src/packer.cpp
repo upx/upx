@@ -502,8 +502,11 @@ void Packer::updatePackHeader() {
     assert(opt->cmd == CMD_COMPRESS);
     //
     const int *m = getCompressionMethods(opt->method, opt->level);
-    if (M_IS_ZSTD(opt->method) && !M_IS_ZSTD(m[0]))
-        throwCantPack("--zstd is not supported for this format; try --lzma");
+    if (M_IS_ZSTD(opt->method) && !M_IS_ZSTD(m[0])) {
+        // fall back to the format's default method, which is NRV
+        m = getCompressionMethods(M_NONE, opt->level);
+        printWarn(fi->getName(), "--zstd is not supported for this format: use NRV");
+    }
     ph.method = m[0];
     ph.level = opt->level;
     if (ph.level < 0)

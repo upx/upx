@@ -164,7 +164,8 @@ B<--lzma>: try LZMA [slower but tighter than NRV]
 B<--no-lzma>: do not use LZMA compression
 
 B<--zstd>: use Zstandard [linux/amd64, linux/arm64 and win64/pe only;
-decompresses much faster than LZMA, compresses better than NRV]
+decompresses much faster than LZMA, compresses better than NRV; other
+formats warn and use NRV]
 
 B<--brute>: try all available compression methods & filters [slow]
 
