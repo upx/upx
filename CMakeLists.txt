@@ -470,21 +470,7 @@ if(NOT CMAKE_CROSSCOMPILING OR CMAKE_CROSSCOMPILING_EMULATOR)
     upx_add_test(upx-sysinfo-2     upx --sysinfo -v)
     upx_add_test(upx-sysinfo-3     upx --sysinfo -vv)
     if(NOT UPX_CONFIG_DISABLE_SELF_PACK_TEST)
-        # self-pack --zstd: amd64-linux.elf only; arm64-linux.elf also supports
-        # --zstd, but packing upx itself (a dynamic PIE) is not tested there yet
         set(UPX_TEST_ZSTD ON)
-        if(NOT UPX_CONFIG_DISABLE_ZSTD AND CMAKE_SYSTEM_NAME STREQUAL "Linux"
-           AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$" AND CMAKE_SIZEOF_VOID_P EQUAL 8)
-            add_executable(upx-test-zstd-small misc/testsuite/zstd_small.c)
-            if(NOT UPX_CONFIG_DISABLE_C_STANDARD)
-                set_property(TARGET upx-test-zstd-small PROPERTY C_STANDARD 11)
-            endif()
-            if(GNU_FRONTEND)
-                target_compile_options(upx-test-zstd-small PRIVATE ${warn_Wall} ${warn_Werror})
-            endif()
-            # stripped, to stay below 512 KiB (small zstd decoder) where possible
-            target_link_options(upx-test-zstd-small PRIVATE -s)
-        endif()
         # IMPORTANT NOTE: these tests can only work if the host executable format
         #   is supported by UPX!
         include("${CMAKE_CURRENT_SOURCE_DIR}/misc/cmake/self_pack_test.cmake")
