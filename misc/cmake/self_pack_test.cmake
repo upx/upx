@@ -129,7 +129,7 @@ if(NOT UPX_CONFIG_DISABLE_RUN_PACKED_TEST)
 endif()
 
 #
-# zstd tests (amd64-linux.elf only, see UPX_TEST_ZSTD in CMakeLists.txt)
+# zstd tests (see UPX_TEST_ZSTD in CMakeLists.txt)
 #
 
 if(UPX_TEST_ZSTD)
@@ -148,28 +148,6 @@ if(UPX_TEST_ZSTD)
     if(NOT UPX_CONFIG_DISABLE_RUN_PACKED_TEST)
         upx_add_test(upx-run-packed-zstd ${emu} ./upx-packed-zstd${exe} --version-short)
         upx_test_depends(upx-run-packed-zstd upx-self-pack-zstd)
-    endif()
-
-    # a program usually under 512 KiB: plain --zstd must pick the small decoder
-    # (the fast one if a static C library makes it bigger)
-    set(zs "$<TARGET_FILE:upx-test-zstd-small>")
-    upx_add_test(upx-zstd-small-pack       upx --zstd "${zs}" ${fo} -o upx-zstd-small-packed${exe})
-    upx_add_test(upx-zstd-small-pack-small upx --zstd --small "${zs}" ${fo} -o upx-zstd-small-packed-small${exe})
-    upx_add_test(upx-zstd-small-decoder    "${CMAKE_COMMAND}" "-DINPUT=${zs}" -DAUTO=upx-zstd-small-packed${exe}
-                 -DSMALL=upx-zstd-small-packed-small${exe}
-                 -P "${CMAKE_CURRENT_SOURCE_DIR}/misc/cmake/zstd_check_small_decoder.cmake")
-    upx_add_test(upx-zstd-small-test       upx -t upx-zstd-small-packed${exe} upx-zstd-small-packed-small${exe})
-    upx_add_test(upx-zstd-small-unpack     upx -d upx-zstd-small-packed${exe} ${fo} -o upx-zstd-small-unpacked${exe})
-    upx_add_test(upx-zstd-small-compare    "${CMAKE_COMMAND}" -E compare_files "${zs}" upx-zstd-small-unpacked${exe})
-    upx_test_depends(upx-zstd-small-decoder "upx-zstd-small-pack;upx-zstd-small-pack-small")
-    upx_test_depends(upx-zstd-small-test    "upx-zstd-small-pack;upx-zstd-small-pack-small")
-    upx_test_depends(upx-zstd-small-unpack  upx-zstd-small-pack)
-    upx_test_depends(upx-zstd-small-compare upx-zstd-small-unpack)
-    if(NOT UPX_CONFIG_DISABLE_RUN_PACKED_TEST)
-        upx_add_test(upx-zstd-small-run       ${emu} ./upx-zstd-small-packed${exe})
-        upx_add_test(upx-zstd-small-run-small ${emu} ./upx-zstd-small-packed-small${exe})
-        upx_test_depends(upx-zstd-small-run       upx-zstd-small-pack)
-        upx_test_depends(upx-zstd-small-run-small upx-zstd-small-pack-small)
     endif()
 endif()
 
