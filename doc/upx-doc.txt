@@ -139,7 +139,8 @@ OPTIONS
     --no-lzma: do not use LZMA compression
 
     --zstd: use Zstandard [linux/amd64, linux/arm64 and win64/pe only;
-    decompresses much faster than LZMA, compresses better than NRV]
+    decompresses much faster than LZMA, compresses better than NRV; other
+    formats warn and use NRV]
 
     --brute: try all available compression methods & filters [slow]
 

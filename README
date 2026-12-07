@@ -64,6 +64,7 @@ For amd64 and arm64 Linux ELF files and win64 EXEs and DLLs,
 'upx --zstd program' trades a little compression for much faster
 decompression than LZMA; --brute also tries it, and
 'upx --brute --no-lzma program' picks between zstd and NRV.
+Other formats warn and use NRV.
 
 Please see the file doc/upx-doc.txt for the full documentation. The files
 NEWS and doc/BUGS.txt also contain various tidbits of information, as
