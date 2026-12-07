@@ -53,6 +53,7 @@ int upx_zstd_content_size(const unsigned char *src, unsigned src_len, unsigned *
 
 #include "../util/system_headers.h"
 #if WITH_ZSTD
+#define ZSTD_STATIC_LINKING_ONLY 1 // for ZSTD_c_useRowMatchFinder
 #include <zstd/lib/zstd.h>
 #include <zstd/lib/zstd_errors.h>
 #include <zstd/lib/compress/hist.h>
@@ -107,7 +108,20 @@ int upx_zstd_compress(const upx_bytep src, unsigned src_len, upx_bytep dst, unsi
         UNUSED(lcconf);
     }
 
-    zr = ZSTD_compress(dst, *dst_len, src, src_len, level);
+    // Same output on every host: by default (ZSTD_ps_auto) zstd decides
+    // whether to use its row-based match finder depending on SSE2 or NEON
+    // being available, so e.g. an i586 build compressed differently, and
+    // upx-testsuite checksums differed. ZSTD_ps_enable matches what amd64
+    // and arm64 hosts did for inputs over 16 KiB (windowLog > 14).
+    ZSTD_CCtx *const cctx = ZSTD_createCCtx();
+    if (cctx == nullptr)
+        return UPX_E_OUT_OF_MEMORY;
+    zr = ZSTD_CCtx_setParameter(cctx, ZSTD_c_compressionLevel, level);
+    if (!ZSTD_isError(zr))
+        zr = ZSTD_CCtx_setParameter(cctx, ZSTD_c_useRowMatchFinder, ZSTD_ps_enable);
+    if (!ZSTD_isError(zr))
+        zr = ZSTD_compress2(cctx, dst, *dst_len, src, src_len);
+    ZSTD_freeCCtx(cctx);
     if (ZSTD_isError(zr)) {
         *dst_len = 0; // TODO ???
         r = convert_errno_from_zstd(zr);
