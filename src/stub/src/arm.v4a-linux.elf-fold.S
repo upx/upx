@@ -282,18 +282,6 @@ no_map_pse:
         call munmap  // discard C_TEXT compressed data
         mov arg1,r_elfa; call brk  // also set the brk
 
-#if 1|DEBUG  //{
-/* Heuristic cache flush: sweep contiguous range to force collisions and evictions. */
-        sub r12,sp,#(1<<18)  @ limit: 1/4 MB more
-sweep:
-        ldr r7,[sp],#-(1<<5)  @ extend stack; read allocate 32 bytes
-        str r7,[sp]  @ make it dirty
-        ldr r7,[sp]  @ read allocate again in case dirtying caused COW split
-        cmp r12,sp; blo sweep
-
-        add sp,sp,#(1<<18)  @ pop stack
-#endif  //}
-
         add sp,sp,#4*NBPW  // toss F_ADRX,F_LENX,F_ELFA,F_SEGV
         ldmia sp!,{arg1,arg2}  @ F_ADRU,F_LENU
         stmdb sp!,{r_auxe}
