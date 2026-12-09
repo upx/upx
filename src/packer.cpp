@@ -1123,9 +1123,11 @@ void Packer::compressWithFilters(byte *i_ptr,
                 continue;
             }
             // filter success
-            NO_printf("\nfilter: id 0x%02x size %6d, calls %5d/%5d/%3d/%5d/%5d, cto 0x%02x\n",
-                      ft.id, ft.buf_len, ft.calls, ft.noncalls, ft.wrongcalls, ft.firstcall,
-                      ft.lastcall, ft.cto);
+            if (opt->debug.debug_level >= 2) {
+                printf("\nfilter: id 0x%02x size %9d, calls %5d/%5d/%3d/%5d/%9d, cto 0x%02x\n",
+                       ft.id, ft.buf_len, ft.calls, ft.noncalls, ft.wrongcalls, ft.firstcall,
+                       ft.lastcall, ft.cto);
+            }
             if (nfilters_success_total != 0 && o_tmp == o_ptr) {
                 o_tmp_buf.allocForCompression(i_len);
                 o_tmp = o_tmp_buf;
@@ -1148,10 +1150,15 @@ void Packer::compressWithFilters(byte *i_ptr,
                         assert(lsize > 0);
                     }
                 }
-                NO_printf("\n%2d %02x: %d +%4d +%3d = %d  (best: %d +%4d +%3d = %d)\n", ph.method,
-                          ph.filter, ph.c_len, lsize, hdr_c_len, ph.c_len + lsize + hdr_c_len,
-                          best_ph.c_len, best_ph_lsize, best_hdr_c_len,
-                          best_ph.c_len + best_ph_lsize + best_hdr_c_len);
+                if (opt->debug.debug_level >= 1) {
+                    printf("\n%2d 0x%02x:%9d+%5d+%3d =%9d (%3d)  [best: %9d+%5d+%3d =%9d "
+                           "(%3d)]\n",
+                           ph.method, ph.filter, ph.c_len, lsize, hdr_c_len,
+                           ph.c_len + lsize + hdr_c_len, ph.overlap_overhead, best_ph.c_len,
+                           best_ph_lsize, best_hdr_c_len,
+                           best_ph.c_len + best_ph_lsize + best_hdr_c_len,
+                           best_ph.overlap_overhead);
+                }
                 bool update = false;
                 if (ph.c_len + lsize + hdr_c_len < best_ph.c_len + best_ph_lsize + best_hdr_c_len)
                     update = true;

@@ -109,14 +109,15 @@ int upx_bzip2_decompress(const upx_bytep src, unsigned src_len, upx_bytep dst, u
 // test_overlap - see <ucl/ucl.h> for semantics
 **************************************************************************/
 
-int upx_bzip2_test_overlap(const upx_bytep buf, const upx_bytep tbuf, unsigned src_off,
-                           unsigned src_len, unsigned *dst_len, int method,
+int upx_bzip2_test_overlap(const upx_bytep buf, const upx_bytep tbuf, const unsigned src_off,
+                           const unsigned src_len, unsigned *dst_len, int method,
                            const upx_compress_result_t *cresult) {
     assert(method == M_BZIP2);
 
+    const unsigned saved_dst_len = *dst_len;
     MemBuffer b(src_off + src_len);
+    b.fill(0, src_off, 0xfb);
     memcpy(b + src_off, buf + src_off, src_len);
-    unsigned saved_dst_len = *dst_len;
     int r = upx_bzip2_decompress(raw_index_bytes(b, src_off, src_len), src_len,
                                  raw_bytes(b, *dst_len), dst_len, method, cresult);
     if (r != UPX_E_OK)
