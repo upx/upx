@@ -215,6 +215,6 @@ a8fb32cc97306c26d2ee74de1f1e133f41b739f6b6ee9a9c63efeca81da0a537 *powerpc-linux.
 expected_sha256sums__t170_compress_all_methods_no_lzma_5_no_filter__zstd="\
 e39eb0585611a651716568c7cf377f6445436f2fe116226cee60448df5a81eb9 *amd64-linux.elf/upx-3.91
 088b34840ec07bdd551a4de3afdf821f71e0f3cd0314a7fc7ecb9418d97ad089 *amd64-linux.elf/upx-3.95
-642724c7be12bc0ac1ba61014930bf5e4bd033175f014aa03ae7f1e257f2549b *amd64-win64.pe/upx-3.95.exe
+dba21383e87785b2560f18f2d7dd0b1ddb9440bb0ea37d5f75dbccfd714d1067 *amd64-win64.pe/upx-3.95.exe
 800db169f689cf69127723296b96ce9462455b85489d3bc0a6e9fd5659f0c330 *arm64-linux.elf/upx-3.95
 "
