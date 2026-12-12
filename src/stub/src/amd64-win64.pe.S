@@ -89,7 +89,7 @@ section         PEISDLL1
 section         PEMAIN01
                 //; remember to keep stack 16-byte aligned!
 
-#if UPX_VERSION_HEX >= 0x060000
+#if UPX_VERSION_HEX >= 0x050900
                 push    r9  // save in-reg args next to on-stack args
                 push    r8
                 push    rdx
@@ -330,7 +330,7 @@ section         PEIERDLL
                 pop     rdi
                 pop     rsi
                 pop     rbx
-#if UPX_VERSION_HEX >= 0x060000
+#if UPX_VERSION_HEX >= 0x050900
                 pop     rcx  // restore in-reg args
                 pop     rdx
                 pop     r8
@@ -340,7 +340,7 @@ section         PEIERDLL
                 ret
 
 section         PEIEREXE
-#if UPX_VERSION_HEX >= 0x060000
+#if UPX_VERSION_HEX >= 0x050900
                 // mov     ecx, 127
                 push    127; pop rcx
                 call    [rip + ExitProcess]
@@ -472,7 +472,7 @@ section         PEMAIN20
                 pop     rdi
                 pop     rsi
                 pop     rbx
-#if UPX_VERSION_HEX >= 0x060000
+#if UPX_VERSION_HEX >= 0x050900
                 pop     rcx  // restore in-reg args
                 pop     rdx
                 pop     r8
