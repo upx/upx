@@ -170,8 +170,9 @@ protected:
     bool importbyordinal = false;
     bool kernel32ordinal = false;
     unsigned rvamin;
-    unsigned cimports; // rva of preprocessed imports
-    unsigned crelocs;  // rva of preprocessed fixups
+    unsigned cimports;            // rva of preprocessed imports
+    unsigned crelocs;             // rva of preprocessed fixups
+    unsigned stub_wrkmem_rva = 0; // rva of the misa77 decoder's work memory, or 0
     int big_relocs;
 
     struct alignas(1) ddirs_t {

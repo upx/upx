@@ -74,6 +74,8 @@ int upx_lzma_test_overlap  ( const upx_bytep buf,
                              const upx_compress_result_t *cresult );
 #endif
 
+// size of the stub decoder's work memory for u_len bytes of output
+unsigned upx_misa77_wrkmem_size(unsigned u_len);
 #if (WITH_MISA77)
 int upx_misa77_init(void);
 const char *upx_misa77_version_string(void);

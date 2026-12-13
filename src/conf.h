@@ -646,7 +646,7 @@ using upx::tribool;
 #define M_DEFLATE     15 // NOT YET USED
 #define M_ZSTD        16 // amd64/arm64-linux.elf and amd64/arm64-win64.pe only
 #define M_BZIP2       17 // NOT YET USED
-#define M_MISA77      18 // NOT YET USED
+#define M_MISA77      18 // amd64/arm64-win64.pe only
 // compression methods internal usage
 #define M_ALL         (-1)
 #define M_END         (-2)
@@ -674,9 +674,9 @@ using upx::tribool;
 // compression - setup and callback_t
 **************************************************************************/
 
-#define WITH_LZMA   1
-#define WITH_MISA77 1
-#define WITH_UCL    1
+#define WITH_LZMA 1
+#define WITH_UCL  1
+// WITH_MISA77 and WITH_ZSTD come from the build (CMakeLists.txt)
 #ifndef WITH_ZLIB
 #define WITH_ZLIB 1
 #endif

@@ -51,7 +51,7 @@ Linker *PackW64PeArm64::newLinker() const { return new ElfLinkerArm64LE; }
 
 const int *PackW64PeArm64::getCompressionMethods(int method, int level) const {
     bool small = ih.codesize + ih.datasize <= 256 * 1024;
-    return Packer::getDefaultCompressionMethods_le32_zstd(method, level, small);
+    return Packer::getDefaultCompressionMethods_le32_zstd_misa77(method, level, small);
 }
 
 const int *PackW64PeArm64::getFilters() const {
@@ -88,15 +88,17 @@ void PackW64PeArm64::buildLoader(const Filter *ft) {
 
     addLoader("START", isdll ? "PEISDLL1" : "", "PEMAIN01", tmp_tlsindex ? "PETLSHAK" : "",
               "PEMAIN02");
-    // zstd: the small decoder for files up to 512 KiB or with --small
+    // zstd and misa77: the small decoder for files up to 512 KiB or with --small
     const bool zstd_small = opt->small > 0 || file_size <= 512 * 1024;
-    addLoader(M_IS_LZMA(ph.method)    ? "PECALLLZ"
-              : M_IS_ZSTD(ph.method)  ? (zstd_small ? "ZSTD_PROBE,PECALLZS,ZSTD_CHECK"
-                                                    : "ZSTD_PROBE,PECALLZF,ZSTD_CHECK")
-              : M_IS_NRV2B(ph.method) ? "PECALL2B"
-              : M_IS_NRV2D(ph.method) ? "PECALL2D"
-              : M_IS_NRV2E(ph.method) ? "PECALL2E"
-                                      : "UNKNOWN_COMPRESSION_METHOD");
+    addLoader(M_IS_LZMA(ph.method)     ? "PECALLLZ"
+              : M_IS_ZSTD(ph.method)   ? (zstd_small ? "ZSTD_PROBE,PECALLZS,ZSTD_CHECK"
+                                                     : "ZSTD_PROBE,PECALLZF,ZSTD_CHECK")
+              : M_IS_MISA77(ph.method) ? (zstd_small ? "MISA77_ARGS,PECALLMS,MISA77_CHECK"
+                                                     : "MISA77_ARGS,PECALLMF,MISA77_CHECK")
+              : M_IS_NRV2B(ph.method)  ? "PECALL2B"
+              : M_IS_NRV2D(ph.method)  ? "PECALL2D"
+              : M_IS_NRV2E(ph.method)  ? "PECALL2E"
+                                       : "UNKNOWN_COMPRESSION_METHOD");
     addLoader("PEMAIN10");
     if (tmp_tlsindex)
         addLoader("PETLSHAK2");
@@ -110,12 +112,13 @@ void PackW64PeArm64::buildLoader(const Filter *ft) {
     if (use_tls_callbacks)
         addLoader("PETLSC");
     addLoader("PEDOJUMP");
-    addLoader(M_IS_LZMA(ph.method)    ? "LZMA_ELF00,LZMA_DEC20,LZMA_DEC30"
-              : M_IS_ZSTD(ph.method)  ? (zstd_small ? "ZSTD_S" : "ZSTD_F")
-              : M_IS_NRV2B(ph.method) ? "NRV_HEAD,NRV2B"
-              : M_IS_NRV2D(ph.method) ? "NRV_HEAD,NRV2D"
-              : M_IS_NRV2E(ph.method) ? "NRV_HEAD,NRV2E"
-                                      : "UNKNOWN_COMPRESSION_METHOD");
+    addLoader(M_IS_LZMA(ph.method)     ? "LZMA_ELF00,LZMA_DEC20,LZMA_DEC30"
+              : M_IS_ZSTD(ph.method)   ? (zstd_small ? "ZSTD_S" : "ZSTD_F")
+              : M_IS_MISA77(ph.method) ? (zstd_small ? "MISA77_S" : "MISA77_F")
+              : M_IS_NRV2B(ph.method)  ? "NRV_HEAD,NRV2B"
+              : M_IS_NRV2D(ph.method)  ? "NRV_HEAD,NRV2D"
+              : M_IS_NRV2E(ph.method)  ? "NRV_HEAD,NRV2E"
+                                       : "UNKNOWN_COMPRESSION_METHOD");
     if (use_tls_callbacks)
         addLoader("PETLSC2");
     addLoader("PEFILTSYM");
@@ -184,6 +187,10 @@ void PackW64PeArm64::defineSymbols(unsigned ncsection, unsigned upxsection, unsi
     linker->defineSymbol("comp_len", ph.c_len);
     linker->defineSymbol("sizeof_image", ph.u_len);
     linker->defineSymbol("filter_buffer_start", ih.codebase - rvamin);
+    if (M_IS_MISA77(ph.method)) {
+        assert(stub_wrkmem_rva != 0);
+        linker->defineSymbol("misa77_wrkmem", stub_wrkmem_rva - rvamin); // from x19
+    }
 
     if (use_tls_callbacks)
         linker->defineSymbol("tls_callbacks_ptr", tlscb_ptr - ih.imagebase);

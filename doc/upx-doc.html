@@ -142,6 +142,8 @@ Copyright (c) 1996-2026 Markus Oberhumer, Laszlo Molnar &amp; John Reiser
 
 <p><b>--zstd</b>: use Zstandard [linux/amd64, linux/arm64 and win64/pe only; decompresses much faster than LZMA, compresses better than NRV; other formats warn and use NRV]</p>
 
+<p><b>--misa77</b>: use misa77 [win64/pe only; decompresses faster than Zstandard; other formats warn and use NRV]</p>
+
 <p><b>--brute</b>: try all available compression methods &amp; filters [slow]</p>
 
 <p><b>--ultra-brute</b>: try even more compression variants [very slow]</p>
@@ -757,6 +759,8 @@ boot disks.
 <p>Normally, unpacking rebuilds parts of a PE file, so the result may not be byte-identical to the original. Use <b>--exact</b> when compressing if every byte needs to be restored. Retaining the original representation can increase the packed size; this information is compressed along with the program data. Older versions of <b>UPX</b> reject PE files packed with <b>--exact</b> rather than unpacking them without the byte-identity guarantee. Relocation stripping is incompatible with exact mode.</p>
 
 <p>For win64/pe (amd64 and arm64) EXEs and DLLs, <b>--zstd</b> selects Zstandard, as described in the Linux notes: small files and <b>--small</b> get a compact decompressor, files over 512 KiB a fast one, and <b>--brute</b> and <b>--all-methods</b> try it too. The decompressor is stored uncompressed in PE files, so the fast one adds about 14 KiB (amd64) or 11 KiB (arm64).</p>
+
+<p><b>--misa77</b> selects misa77, which decompresses faster than Zstandard and compresses about as well. The choice of decompressor is as for <b>--zstd</b>: the compact one adds about 4 KiB, the fast one about 12 KiB, and <b>--brute</b> and <b>--all-methods</b> try misa77 too. Its decompressor needs up to 808 KiB of work memory, which <b>UPX</b> reserves in the virtual size of the packed file&#39;s second section: this takes no space in the file, but adds to the size of the program in memory. Compression levels -1 .. -6 use misa77 level 11, -7 and -8 level 12, -9 and <b>--best</b> level 13.</p>
 
 <p>Exact mode does not currently support EFI or WinCE ARM images, PE files without raw-backed sections, overlapping raw or virtual section data, or raw data extending beyond the aligned virtual end of the last section.</p>
 

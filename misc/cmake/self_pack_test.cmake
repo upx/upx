@@ -152,6 +152,29 @@ if(UPX_TEST_ZSTD)
 endif()
 
 #
+# misa77 tests (see UPX_TEST_MISA77 in CMakeLists.txt); only win64/pe has
+# misa77, other formats warn and use NRV
+#
+
+if(UPX_TEST_MISA77)
+    upx_add_test(upx-self-pack-misa77   upx -3 --misa77 "${upx_self_exe}" ${fo} -o upx-packed-misa77${exe})
+    upx_add_test(upx-list-misa77        upx -l upx-packed-misa77${exe})
+    upx_add_test(upx-fileinfo-misa77    upx --fileinfo upx-packed-misa77${exe})
+    upx_add_test(upx-test-misa77        upx -t upx-packed-misa77${exe})
+    upx_add_test(upx-unpack-misa77      upx -d upx-packed-misa77${exe} ${fo} -o upx-unpacked-misa77${exe})
+    upx_add_test(upx-compare-misa77     "${CMAKE_COMMAND}" -E compare_files upx-unpacked${exe} upx-unpacked-misa77${exe})
+    foreach(action IN ITEMS list fileinfo test unpack)
+        upx_test_depends(upx-${action}-misa77 upx-self-pack-misa77)
+    endforeach()
+    upx_test_depends(upx-compare-misa77 "upx-unpack;upx-unpack-misa77")
+    set_tests_properties(upx-self-pack-misa77 PROPERTIES COST 20)
+    if(NOT UPX_CONFIG_DISABLE_RUN_PACKED_TEST)
+        upx_add_test(upx-run-packed-misa77 ${emu} ./upx-packed-misa77${exe} --version-short)
+        upx_test_depends(upx-run-packed-misa77 upx-self-pack-misa77)
+    endif()
+endif()
+
+#
 # exhaustive tests
 #
 
@@ -159,6 +182,9 @@ if(NOT UPX_CONFIG_DISABLE_EXHAUSTIVE_TESTS)
     set(methods nrv2b nrv2d nrv2e lzma)
     if(UPX_TEST_ZSTD)
         list(APPEND methods zstd) # normal: fast decoder; --small: small decoder
+    endif()
+    if(UPX_TEST_MISA77)
+        list(APPEND methods misa77) # as zstd
     endif()
     foreach(method IN LISTS methods)
         foreach(level IN ITEMS 1 2 3 4 5 6 7)

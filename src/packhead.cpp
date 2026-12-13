@@ -51,7 +51,7 @@ int PackHeader::set_method(const int m, const unsigned offset) { // check, then 
     const unsigned lo = 0xFF & m;
     // See packer_c.cpp for "hi bytes" in M_LZMA_003 and M_LZMA_407.
     // "hi bytes" are not allowed unless M_LZMA.
-    const bool lo_ok = (M_NRV2B_LE32 <= lo && lo <= M_LZMA) || M_ZSTD == lo;
+    const bool lo_ok = (M_NRV2B_LE32 <= lo && lo <= M_LZMA) || M_ZSTD == lo || M_MISA77 == lo;
     if ((!lo_ok || (M_LZMA != lo && mc != lo)) && ~0u != offset)
         throwCantPack("bad method %#x at %#x", (unsigned) m, offset);
     method = m;
@@ -319,6 +319,8 @@ bool ph_skipVerify(const PackHeader &ph) noexcept {
     if (M_IS_LZMA(ph.method))
         return false;
     if (M_IS_ZSTD(ph.method))
+        return false;
+    if (M_IS_MISA77(ph.method))
         return false;
     if (ph.level > 1)
         return false;

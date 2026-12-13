@@ -310,6 +310,9 @@ void show_help(int verbose) {
 #if (WITH_ZSTD)
                     "  --zstd              use Zstandard [linux/amd64, linux/arm64, win64/pe]\n"
 #endif
+#if (WITH_MISA77)
+                    "  --misa77            use misa77 [win64/pe]\n"
+#endif
                     "  --brute             try all available compression methods & filters [slow]\n"
                     "  --ultra-brute       try even more compression variants [very slow]\n"
                     "\n");

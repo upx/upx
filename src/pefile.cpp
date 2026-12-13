@@ -31,6 +31,7 @@
 #include "packer.h"
 #include "pefile.h"
 #include "linker.h"
+#include "compress/compress.h" // upx_misa77_wrkmem_size()
 
 #define FILLVAL 0
 
@@ -2732,7 +2733,17 @@ void PeFile::pack0(OutputFile *fo, ht &ih, ht &oh, unsigned subsystem_mask,
                             soloadconf + (dbgCET ? (sizeof(LE32) + sizeof(*dbgCET)) : 0);
     const unsigned s1addr = (newvsize - (ic + c_len) + oam1) & ~oam1;
 
-    const unsigned ncsection = (s1addr + s1size + oam1) & ~oam1;
+    // misa77: the stub decoder's work memory (up to 808 KiB) follows the data
+    // of section 1, in the part of its vsize past its raw data, which costs no
+    // file space; the loader zero-fills it, and the decoder needs no init
+    const unsigned stub_wrkmem_size =
+        M_IS_MISA77(ph.method) ? ALIGN_UP(upx_misa77_wrkmem_size(ph.u_len), 16u) : 0;
+    stub_wrkmem_rva = stub_wrkmem_size ? ALIGN_UP(s1addr + s1size, 16u) : 0;
+    if (stub_wrkmem_size && last_section_rsrc_only)
+        throwInternalError("misa77 work memory with last_section_rsrc_only");
+
+    const unsigned ncsection =
+        ((stub_wrkmem_size ? stub_wrkmem_rva + stub_wrkmem_size : s1addr + s1size) + oam1) & ~oam1;
     const unsigned upxsection = s1addr + ic + c_len;
 
     Reloc rel(1024); // new stub relocations are put here
@@ -2850,6 +2861,8 @@ void PeFile::pack0(OutputFile *fo, ht &ih, ht &oh, unsigned subsystem_mask,
     osection[0].vsize = osection[1].vaddr - osection[0].vaddr;
     if (!last_section_rsrc_only) {
         osection[1].vsize = (osection[1].size + oam1) & ~oam1;
+        if (stub_wrkmem_size) // plus the work memory
+            osection[1].vsize = ncsection - s1addr;
         osection[2].vsize = (osection[2].size + ncsize_virt_increase + oam1) & ~oam1;
         oh.imagesize = osection[2].vaddr + osection[2].vsize;
         osection[0].rawdataptr = (pe_offset + sizeof(ht) + sizeof_osection + fam1) & ~(size_t) fam1;

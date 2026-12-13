@@ -70,7 +70,8 @@ If you want to modify the stub sources you'll also need
       Precompiled binaries for amd64-linux hosts are available from
       https://github.com/upx/upx-stubtools/releases
 
-  - The C-coded decompressors src/stub/src/c/lzma_d_c.c and zstd_d_c.c
+  - The C-coded decompressors src/stub/src/c/lzma_d_c.c, zstd_d_c.c and
+    misa77_d_c.c
     are compiled into raw code blobs src/stub/src/arch/*/*_d_c?.S
     by the Makefile.extra files, separately from the stubs:
         $ cd src/stub; make extra-all              # all architectures
@@ -79,7 +80,18 @@ If you want to modify the stub sources you'll also need
     must not call libgcc helpers; on amd64 the blob build fails if the
     object file has relocations. After changing a blob, rebuild the
     stubs that include it, e.g. {amd64,arm64}-linux.elf-fold.h and
-    {amd64,arm64}-linux.elf-so_fold.h for zstd.
+    {amd64,arm64}-linux.elf-so_fold.h for zstd, and
+    {amd64,arm64}-win64.pe.h for misa77.
+
+  - vendor/misa77 is the git submodule upx-vendor-misa77: misa77
+    (https://github.com/welcome-to-the-sunny-side/misa77, MIT License),
+    reduced to the files that UPX builds. Only its compressor is used, and
+    only one file of it is built: src/compress/compress_misa77_enc.cpp
+    includes misa77's baseline code for the host (SSE2 on x86-64, NEON on
+    arm64, portable C++ elsewhere), as the library upx_vendor_misa77 in
+    C++20; upx stays C++17. It needs gcc or clang; with other compilers,
+    or -DUPX_CONFIG_DISABLE_MISA77=ON, UPX is built without --misa77.
+    Decompression uses misa77_d_c.c, also in "upx -t" and "upx -d".
 
 
 Testing
@@ -127,6 +139,18 @@ Testing
     PECALLZF, ZSTD_CHECK) is plain AArch64 code: copied into a small Linux
     program with the decoder it runs under qemu-aarch64. Running packed
     files, and with it the stack probing, needs Windows on arm64.
+
+  - --misa77 for win64/pe: the decoder's work memory lies in the zero-filled
+    part of UPX1 (see PeFile::pack0, stub_wrkmem_rva). Without Windows the
+    stub can still be run up to the end of decompression: map the packed
+    file's sections at its image base in a Linux program, replace the first
+    instruction of PEMAIN10 with a trap (amd64: int3, found after
+    MISA77_TAIL) or a branch back into the program (arm64, under
+    qemu-aarch64; the program must not be linked at the PE's image base,
+    often 0x400000), call the entry point, and compare the image with the
+    original file's sections; the code section still differs by the
+    filter. Running packed files, and with it the rest of the stub, needs
+    Windows.
 
   - Other architectures can be tested on an x86-64 Linux host with
     qemu-user and a target root directory, no root access needed; e.g.

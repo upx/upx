@@ -53,7 +53,7 @@ PackW64PeAmd64::~PackW64PeAmd64() noexcept {}
 
 const int *PackW64PeAmd64::getCompressionMethods(int method, int level) const {
     bool small = ih.codesize + ih.datasize <= 256 * 1024;
-    return Packer::getDefaultCompressionMethods_le32_zstd(method, level, small);
+    return Packer::getDefaultCompressionMethods_le32_zstd_misa77(method, level, small);
 }
 
 const int *PackW64PeAmd64::getFilters() const {
@@ -105,6 +105,10 @@ void PackW64PeAmd64::buildLoader(const Filter *ft) {
               : M_IS_ZSTD(ph.method) ? (opt->small > 0 || file_size <= 512 * 1024
                                             ? "ZSTD_HEAD,ZSTD_CALLS,ZSTD_S,ZSTD_TAIL"
                                             : "ZSTD_HEAD,ZSTD_CALLF,ZSTD_F,ZSTD_TAIL")
+              // the same choice of decoder for misa77
+              : M_IS_MISA77(ph.method) ? (opt->small > 0 || file_size <= 512 * 1024
+                                              ? "MISA77_HEAD,MISA77_CALLS,MISA77_S,MISA77_TAIL"
+                                              : "MISA77_HEAD,MISA77_CALLF,MISA77_F,MISA77_TAIL")
 
               : M_IS_NRV2B(ph.method) ? "NRV_HEAD,NRV2B"
               : M_IS_NRV2D(ph.method) ? "NRV_HEAD,NRV2D"
@@ -225,6 +229,12 @@ void PackW64PeAmd64::defineSymbols(unsigned ncsection, unsigned upxsection, unsi
     if (M_IS_ZSTD(ph.method)) {
         linker->defineSymbol("zstd_c_len", ph.c_len);
         linker->defineSymbol("zstd_u_len", ph.u_len);
+    }
+    if (M_IS_MISA77(ph.method)) {
+        assert(stub_wrkmem_rva != 0);
+        linker->defineSymbol("misa77_c_len", ph.c_len);
+        linker->defineSymbol("misa77_u_len", ph.u_len);
+        linker->defineSymbol("misa77_wrkmem", stub_wrkmem_rva - rvamin); // from rdi
     }
     linker->defineSymbol("filter_buffer_start", ih.codebase - rvamin);
 

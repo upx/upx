@@ -51,11 +51,14 @@ int upx_misa77_content_size(const unsigned char *src, unsigned src_len, unsigned
 
 #include "../util/system_headers.h"
 #include "../conf.h"
+#include "compress.h"
 
 void misa77_compress_config_t::reset() noexcept { mem_clear(this); }
 
+unsigned upx_misa77_wrkmem_size(unsigned u_len) { return UPX_MISA77_WRKMEM_SIZE(u_len); }
+
 #if WITH_MISA77
-#include "compress.h"
+#include "compress_misa77_enc.h"
 #include "../util/membuffer.h"
 
 static int convert_errno_from_misa77(int r) {
@@ -100,16 +103,20 @@ int upx_misa77_compress(const upx_bytep src, unsigned src_len, upx_bytep dst, un
         UNUSED(lcconf);
     }
 
-    UNUSED(src);
-    UNUSED(src_len);
-    UNUSED(dst);
-    UNUSED(level);
-    {
-        *dst_len = 0; // TODO ???
-        r = convert_errno_from_misa77(r);
-        assert(r != UPX_E_OK);
+    // misa77 needs room for its bound, which is below UPX's (MemBuffer::getSizeForCompression)
+    const unsigned long long bound = upx_misa77_enc_bound(src_len, level);
+    if (bound == 0)
+        return UPX_E_ERROR;
+    if (bound > *dst_len)
+        return UPX_E_OUTPUT_OVERRUN;
+    const unsigned long long n = upx_misa77_enc_compress(src, src_len, dst, *dst_len, level);
+    if (n == 0 || n > *dst_len) {
+        *dst_len = 0;
+        r = UPX_E_ERROR;
+    } else {
+        *dst_len = (unsigned) n;
+        r = UPX_E_OK;
     }
-
     return r;
 }
 
@@ -188,7 +195,7 @@ int upx_misa77_test_overlap(const upx_bytep buf, const upx_bytep tbuf, const uns
 
 int upx_misa77_init(void) { return 0; }
 
-const char *upx_misa77_version_string(void) { return "0.9.0"; }
+const char *upx_misa77_version_string(void) { return upx_misa77_enc_version_string(); }
 
 #endif // WITH_MISA77
 

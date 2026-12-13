@@ -271,6 +271,15 @@ set(UPX_CONFIG_DISABLE_BZIP2 ON)   # bzip2 is currently not used; we might need 
 # zstd: --zstd method for amd64/arm64 linux ELF and win64 PE; ON builds without it,
 # like the MSVC "build by hand" CI job (-DWITH_ZSTD=0)
 option(UPX_CONFIG_DISABLE_ZSTD "Do not build with zstd." OFF)
+# misa77: --misa77 method for amd64/arm64 win64 PE. Its compressor in vendor/misa77
+# needs C++20 and gcc or clang; without them UPX is built without misa77.
+option(UPX_CONFIG_DISABLE_MISA77 "Do not build with misa77." OFF)
+if(NOT UPX_CONFIG_DISABLE_MISA77)
+    if(NOT GNU_FRONTEND OR NOT "cxx_std_20" IN_LIST CMAKE_CXX_COMPILE_FEATURES)
+        message(STATUS "misa77: needs gcc or clang with C++20; building without misa77")
+        set(UPX_CONFIG_DISABLE_MISA77 ON)
+    endif()
+endif()
 
 upx_cmake_include_hook(4_targets)
 
@@ -329,7 +338,14 @@ if(NOT UPX_CONFIG_DISABLE_C_STANDARD)
 endif()
 endif() # UPX_CONFIG_DISABLE_ZSTD
 
+if(NOT UPX_CONFIG_DISABLE_MISA77)
+# the misa77 compressor: one file, which includes misa77's code for the host ISA
+add_library(upx_vendor_misa77 STATIC src/compress/compress_misa77_enc.cpp)
+set_property(TARGET upx_vendor_misa77 PROPERTY CXX_STANDARD 20)
+endif() # UPX_CONFIG_DISABLE_MISA77
+
 upx_add_glob_files(upx_SOURCES "src/*.cpp" "src/[cfu]*/*.cpp")
+list(FILTER upx_SOURCES EXCLUDE REGEX "/compress_misa77_enc\\.cpp$") # upx_vendor_misa77
 add_executable(upx ${upx_SOURCES})
 if(NOT UPX_CONFIG_DISABLE_CXX_STANDARD)
     set_property(TARGET upx PROPERTY CXX_STANDARD 17)
@@ -340,6 +356,9 @@ if(NOT UPX_CONFIG_DISABLE_BZIP2)
 endif()
 if(NOT UPX_CONFIG_DISABLE_ZSTD)
     target_link_libraries(upx upx_vendor_zstd)
+endif()
+if(NOT UPX_CONFIG_DISABLE_MISA77)
+    target_link_libraries(upx upx_vendor_misa77)
 endif()
 if(Threads_FOUND)
     target_link_libraries(upx Threads::Threads)
@@ -403,6 +422,16 @@ endif()
 upx_add_target_extra_compile_options(${t} UPX_CONFIG_EXTRA_COMPILE_OPTIONS_ZSTD)
 endif() # UPX_CONFIG_DISABLE_ZSTD
 
+if(NOT UPX_CONFIG_DISABLE_MISA77)
+set(t upx_vendor_misa77)
+target_include_directories(${t} PRIVATE vendor/misa77/include vendor/misa77/src)
+upx_compile_target_debug_with_O2(${t})
+upx_sanitize_target(${t})
+# vendor code: warnings, but not as errors
+target_compile_options(${t} PRIVATE -Wall)
+upx_add_target_extra_compile_options(${t} UPX_CONFIG_EXTRA_COMPILE_OPTIONS_MISA77)
+endif() # UPX_CONFIG_DISABLE_MISA77
+
 set(t upx)
 target_include_directories(${t} PRIVATE vendor)
 target_compile_definitions(${t} PRIVATE $<$<CONFIG:Debug>:DEBUG=1>)
@@ -426,6 +455,9 @@ if(NOT UPX_CONFIG_DISABLE_BZIP2)
 endif()
 if(NOT UPX_CONFIG_DISABLE_ZSTD)
     target_compile_definitions(${t} PRIVATE WITH_ZSTD=1)
+endif()
+if(NOT UPX_CONFIG_DISABLE_MISA77)
+    target_compile_definitions(${t} PRIVATE WITH_MISA77=1)
 endif()
 if(HAVE_UTIMENSAT)
     target_compile_definitions(${t} PRIVATE USE_UTIMENSAT=1)
@@ -471,6 +503,9 @@ if(NOT CMAKE_CROSSCOMPILING OR CMAKE_CROSSCOMPILING_EMULATOR)
     upx_add_test(upx-sysinfo-3     upx --sysinfo -vv)
     if(NOT UPX_CONFIG_DISABLE_SELF_PACK_TEST)
         set(UPX_TEST_ZSTD ON)
+        if(NOT UPX_CONFIG_DISABLE_MISA77)
+            set(UPX_TEST_MISA77 ON)
+        endif()
         # IMPORTANT NOTE: these tests can only work if the host executable format
         #   is supported by UPX!
         include("${CMAKE_CURRENT_SOURCE_DIR}/misc/cmake/self_pack_test.cmake")

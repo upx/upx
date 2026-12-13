@@ -507,6 +507,11 @@ void Packer::updatePackHeader() {
         m = getCompressionMethods(M_NONE, opt->level);
         printWarn(fi->getName(), "--zstd is not supported for this format: use NRV");
     }
+    if (M_IS_MISA77(opt->method) && !M_IS_MISA77(m[0])) {
+        // as for --zstd
+        m = getCompressionMethods(M_NONE, opt->level);
+        printWarn(fi->getName(), "--misa77 is not supported for this format: use NRV");
+    }
     ph.method = m[0];
     ph.level = opt->level;
     if (ph.level < 0)

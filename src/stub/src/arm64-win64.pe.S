@@ -160,6 +160,24 @@ section ZSTD_CHECK                              // w0 != 0: corrupt data
         brk     #0
 .Lzstd_ok:
 
+// misa77: upx_misa77_decompress(src=x0, src_len=w1, dst=x2, &dst_len=x3,
+// wrkmem=x4) -> w0, the ABI above with the work memory in x4 (not the
+// method). That memory, up to 808 KiB, is at misa77_wrkmem past the end of
+// UPX1's data, in the zero-filled part of the section that the packer
+// reserves for it; it need not be initialized. Each stack frame of the
+// decoders is below 4 KiB, so no probing as for zstd.
+section MISA77_ARGS
+        LDVAL   x4, misa77_wrkmem
+        add     x4, x19, x4                     // wrkmem = xdst + misa77_wrkmem
+section PECALLMS
+        bl      misa77_s                        // small decoder
+section PECALLMF
+        bl      misa77_f                        // fast decoder
+section MISA77_CHECK                            // w0 != 0: corrupt data
+        cbz     w0, .Lmisa77_ok
+        brk     #0
+.Lmisa77_ok:
+
 section PEMAIN10
         add     sp, sp, #16                     // discard &u_len slot
 
@@ -363,6 +381,8 @@ section         ZSTD_S
 zstd_s:  // -Os UPX_ZSTD_FAST=0
 #include "arch/arm64/v8/zstd_d_cs.S"
 
+// freestanding C decoders, see src/stub/src/c/misa77_d_c.c and
+// arch/arm64/v8/Makefile.extra; called by PECALLMF / PECALLMS above
 section         MISA77_F
         .balign 4
 misa77_f:  // -O2 UPX_MISA77_FAST=1

@@ -129,6 +129,35 @@ Disassembly of section ZSTD_CHECK:
    0:   34000040        cbz     w0, 8 <ucl_nrv2b_decompress_32+0x8>
    4:   d4200000        brk     #0x0
 
+Disassembly of section MISA77_ARGS:
+
+0000000000000000 <MISA77_ARGS>:
+   0:   10000091        adr     x17, 10 <MISA77_ARGS+0x10>
+   4:   b9400230        ldr     w16, [x17]
+   8:   93407e04        sxtw    x4, w16
+   c:   14000002        b       14 <MISA77_ARGS+0x14>
+  10:   00000000        .inst   0x00000000 ; undefined
+                        10: R_AARCH64_ABS32     misa77_wrkmem
+  14:   8b040264        add     x4, x19, x4
+
+Disassembly of section PECALLMS:
+
+0000000000000000 <PECALLMS>:
+   0:   94000000        bl      0 <PECALLMS>
+                        0: R_AARCH64_CALL26     MISA77_S
+
+Disassembly of section PECALLMF:
+
+0000000000000000 <PECALLMF>:
+   0:   94000000        bl      0 <PECALLMF>
+                        0: R_AARCH64_CALL26     MISA77_F
+
+Disassembly of section MISA77_CHECK:
+
+0000000000000000 <MISA77_CHECK>:
+   0:   34000040        cbz     w0, 8 <ucl_nrv2b_decompress_32+0x8>
+   4:   d4200000        brk     #0x0
+
 Disassembly of section PEMAIN10:
 
 0000000000000000 <PEMAIN10>:

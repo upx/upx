@@ -62,8 +62,11 @@ SHORT DOCUMENTATION
 results try 'upx --best program.exe' or 'upx --brute program.exe'.
 For amd64 and arm64 Linux ELF files and win64 EXEs and DLLs,
 'upx --zstd program' trades a little compression for much faster
-decompression than LZMA; --brute also tries it, and
-'upx --brute --no-lzma program' picks between zstd and NRV.
+decompression than LZMA. For amd64 and arm64 win64 EXEs and DLLs,
+'upx --misa77 program' decompresses faster still and compresses about
+as well as zstd; its decompressor needs up to 808 KiB of extra memory
+at program start, but no space in the file. --brute also tries both,
+and 'upx --brute --no-lzma program' picks among them and NRV.
 Other formats warn and use NRV.
 
 Please see the file doc/upx-doc.txt for the full documentation. The files
