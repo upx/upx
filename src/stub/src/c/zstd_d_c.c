@@ -355,7 +355,7 @@ INLINE unsigned ctz64(u64 v) {
     __asm__("bsfq %1,%0" : "=r"(r) : "rm"(v) : "cc");
     return (unsigned) r;
 }
-#elif defined(__GNUC__) || defined(__clang__)
+#elif (defined(__GNUC__) || defined(__clang__)) && (defined(_LP64) || defined(_WIN64))
 INLINE unsigned ctz64(u64 v) { return (unsigned) __builtin_ctzll(v); }
 #elif defined(_MSC_VER) && (defined(_M_X64) || defined(_M_ARM64))
 /* MSVC Win64: the intrinsic, declared here instead of with <intrin.h> */

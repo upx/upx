@@ -73,6 +73,13 @@ section         PEMAIN03
 #include "arch/i386/nrv2e_d32.S"
 #include "arch/i386/lzma_d.S"
 
+section         ZSTD_F
+zstd_f:
+#include "arch/i386/zstd_d_cf.S"
+section         ZSTD_S
+zstd_s:
+#include "arch/i386/zstd_d_cs.S"
+
 // =============
 section         PEMAIN10
                 pop     esi             // load vaddr

@@ -16,6 +16,7 @@ include $(top_srcdir)/src/stub/src/c/Makevars-lzma.mk
 ifneq ($(UPX_LZMA_VERSION),)
 STUBS += lzma_d_cf.S lzma_d_cs.S
 endif
+#STUBS += zstd_d_cf.S zstd_d_cs.S
 
 default.targets = all
 ifeq ($(strip $(STUBS)),)
@@ -23,7 +24,6 @@ STUBS = NO_STUBS
 all.targets =
 endif
 include $(top_srcdir)/src/stub/Makefile
-
 
 # /***********************************************************************
 # // method-lzma
@@ -61,3 +61,33 @@ lzma_d_cf.% : PP_FLAGS = -DFAST
 lzma_d_cs.% : PP_FLAGS = -DSMALL
 lzma_d_cf.% : LABEL_PREFIX = .Lf
 lzma_d_cs.% : LABEL_PREFIX = .Ls
+
+# /***********************************************************************
+# // method-zstd
+# ************************************************************************/
+
+zstd_d_c%.S : tc_list = method-zstd arm.v4a-linux.elf default
+zstd_d_c%.S : tc_bfdname = elf32-littlearm
+
+c := tc.method-zstd.gcc
+$c  = $(tc.arm.v4a-linux.elf.gcc)
+$c += -march=armv4
+$c += -fno-pic
+$c += -fomit-frame-pointer
+$c += -fno-unit-at-a-time
+$c += -fno-strict-aliasing
+$c += -fwrapv
+
+zstd_d_c%.S : zstd_d_c.c
+	$(call tc,gcc) -E -x c -dM /dev/null | LC_ALL=C sort
+	$(call tc,gcc) $(PP_FLAGS) -c $< -o tmp/$T.o
+	$(call tc,f-objstrip,tmp/$T.o)
+	@# the blob is used as raw bytes: any relocation (e.g. a libgcc helper call) would break it
+	@if $(call tc,objdump) -r tmp/$T.o | grep 'R_ARM'; then echo "ERROR: relocations in tmp/$T.o" >&2; false; fi
+	$(call tc,objcopy) -O binary tmp/$T.o tmp/$T.bin
+	head -c-0 tmp/$T.bin > tmp/$T.out
+	multiarch-objdump-2.17 -b binary -m armv4 -D tmp/$T.out | $(RTRIM) > tmp/$T.out.disasm
+	$(call tc,bin2h) --mode=gas tmp/$T.out $@
+
+zstd_d_cf.% : PP_FLAGS = -O2 -DUPX_ZSTD_FAST=1 -DUPX_ZSTD_CHECKSUM=0 -DUPX_ZSTD_CONTENT_SIZE=0
+zstd_d_cs.% : PP_FLAGS = -Os -DUPX_ZSTD_FAST=0 -DUPX_ZSTD_CHECKSUM=0 -DUPX_ZSTD_CONTENT_SIZE=0
