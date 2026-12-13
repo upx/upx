@@ -524,6 +524,11 @@ void show_version(bool one_line) {
     if (v != nullptr && v[0])
         fprintf(f, "bzip2 data compression library %s\n", v);
 #endif
+#if (WITH_MISA77)
+    v = upx_misa77_version_string();
+    if (v != nullptr && v[0])
+        fprintf(f, "misa77 data compression library %s\n", v);
+#endif
 #if !defined(DOCTEST_CONFIG_DISABLE)
     fprintf(f, "doctest C++ testing framework version %s\n", DOCTEST_VERSION_STR);
 #endif
@@ -546,6 +551,10 @@ void show_version(bool one_line) {
 #if (WITH_BZIP2)
     // see vendor/bzip2/bzlib.h
     fprintf(f, "Copyright (C) 1996" "-2010 Julian Seward\n");
+#endif
+#if (WITH_MISA77)
+    // see vendor/misa77/LICENSE
+    fprintf(f, "Copyright (C) 2026" "-2026 Shreyas Ghildiyal\n");
 #endif
 #if !defined(DOCTEST_CONFIG_DISABLE)
     // see vendor/doctest/LICENSE.txt

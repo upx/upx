@@ -1255,6 +1255,9 @@ int upx_main(int argc, char *argv[]) may_throw {
     assert(upx_bzip2_init() == 0);
 #endif
     assert(upx_lzma_init() == 0);
+#if (WITH_MISA77)
+    assert(upx_misa77_init() == 0);
+#endif
 #if (WITH_NRV)
     assert(upx_nrv_init() == 0);
 #endif
