@@ -277,6 +277,15 @@ zstd_ok:
                 leave
 
 // =============
+
+section         MISA77_F
+misa77_f:
+#include "arch/amd64/misa77_d_cf.S"
+section         MISA77_S
+misa77_s:
+#include "arch/amd64/misa77_d_cs.S"
+
+// =============
 section         PEMAIN10
                 pop     rsi             // load vaddr
 

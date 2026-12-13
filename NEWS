@@ -3,18 +3,13 @@ User visible changes for UPX
 ==================================================================
 
 Changes in 5.9.0 (XX XXX XXXX):
-  * bug fixes - see https://github.com/upx/upx/milestone/28
-
-Changes in 5.3.2 (XX XXX XXXX):
   * linux/amd64, linux/arm64: new option '--zstd' for Zstandard compression
     of ELF executables and shared libraries; decompresses several times
     faster than LZMA, and for files over 512 KiB starts programs faster
     than NRV (measured on amd64); --brute and --all-methods try it too
-  * linux 64-bit ELF: --brute and --all-methods count the decompressor size
-    when choosing the method
   * win64/pe: '--zstd' for amd64 and arm64 EXEs and DLLs, also tried by
     --brute and --all-methods
-  * bug fixes - see https://github.com/upx/upx/milestone/28
+  * bug fixes - see https://github.com/upx/upx/milestone/10
 
 Changes in 5.3.1 (26 Nov 2026):
   * bug fixes - see https://github.com/upx/upx/milestone/26

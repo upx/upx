@@ -363,6 +363,15 @@ section         ZSTD_S
 zstd_s:  // -Os UPX_ZSTD_FAST=0
 #include "arch/arm64/v8/zstd_d_cs.S"
 
+section         MISA77_F
+        .balign 4
+misa77_f:  // -O2 UPX_MISA77_FAST=1
+#include "arch/arm64/v8/misa77_d_cf.S"
+section         MISA77_S
+        .balign 4
+misa77_s:  // -Os UPX_MISA77_FAST=0
+#include "arch/arm64/v8/misa77_d_cs.S"
+
 // =============
 // ============= TLS callback support, part 2 (the handler)
 // =============

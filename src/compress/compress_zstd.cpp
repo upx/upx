@@ -100,7 +100,7 @@ int upx_zstd_compress(const upx_bytep src, unsigned src_len, upx_bytep dst, unsi
 
     // map UPX level 1..10 to zstd level; packing is done once, so lean strong
     static const int zstd_levels[10] = {1, 3, 5, 7, 9, 12, 15, 18, 19, 22};
-    assert(level <= 10);
+    assert(level >= 1 && level <= 10);
     level = zstd_levels[level - 1];
 
     // cconf overrides

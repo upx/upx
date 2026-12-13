@@ -16,6 +16,7 @@ include $(top_srcdir)/src/stub/src/c/Makevars-lzma.mk
 ifneq ($(UPX_LZMA_VERSION),)
 STUBS += lzma_d_cf.S lzma_d_cf_win64.S lzma_d_cs.S
 endif
+STUBS += misa77_d_cf.S misa77_d_cs.S
 STUBS += zstd_d_cf.S zstd_d_cs.S
 
 default.targets = all
@@ -60,6 +61,39 @@ lzma_d_cf.% : PP_FLAGS = -DFAST  -O2
 lzma_d_cf_win64.% : PP_FLAGS = -DFAST -O2 -ffixed-x18
 lzma_d_cf_win64.% : CHECK_REGS = ! grep -Eq '\<(w|x)18\>' tmp/$T.out.disasm
 lzma_d_cs.% : PP_FLAGS = -DSMALL -Os
+
+# /***********************************************************************
+# // method-misa77
+# ************************************************************************/
+
+misa77_d_c%.S : tc_list = method-misa77 arm64-linux.elf default
+misa77_d_c%.S : tc_bfdname = elf64-littleaarch64
+
+c := tc.method-misa77.gcc
+$c  = $(tc.arm64-linux.elf.gcc)
+$c += -fPIC
+$c += -fomit-frame-pointer
+$c += -fno-unit-at-a-time
+$c += -fno-strict-aliasing
+$c += -fwrapv
+$c += -ffixed-x18
+
+tc.method-misa77.objcopy = arm64-linux-objcopy-2.25
+tc.method-misa77.objdump = arm64-linux-objdump-2.25
+
+misa77_d_c%.S : misa77_d_c.c
+	$(call tc,gcc) -E -x c -dM /dev/null | LC_ALL=C sort
+	$(call tc,gcc) $(PP_FLAGS) -c $< -o tmp/$T.o
+	$(call tc,f-objstrip,tmp/$T.o)
+	@# the blob is used as raw bytes: any relocation (e.g. a libgcc helper call) would break it
+	@if $(call tc,objdump) -r tmp/$T.o | grep 'R_AARCH64'; then echo "ERROR: relocations in tmp/$T.o" >&2; false; fi
+	$(call tc,objcopy) -O binary tmp/$T.o tmp/$T.bin
+	head -c-0 tmp/$T.bin > tmp/$T.out
+	$(call tc,objdump) -b binary -m i386:x86-64 -D tmp/$T.out | $(RTRIM) > tmp/$T.out.disasm
+	$(call tc,bin2h) --mode=gas tmp/$T.out $@
+
+misa77_d_cf.% : PP_FLAGS = -O2 -DUPX_MISA77_FAST=1 -DUPX_MISA77_CONTENT_SIZE=0
+misa77_d_cs.% : PP_FLAGS = -Os -DUPX_MISA77_FAST=0 -DUPX_MISA77_CONTENT_SIZE=0
 
 # /***********************************************************************
 # // method-zstd
