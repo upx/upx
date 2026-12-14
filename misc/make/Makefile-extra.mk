@@ -396,7 +396,7 @@ UPX_CMAKE_CONFIG_FLAGS += $(call __add_cmake_config,UPX_CONFIG_EXTRA_COMPILE_OPT
 # check git submodules
 #***********************************************************************
 
-SUBMODULES = bzip2 doctest lzma-sdk ucl valgrind zlib zstd
+SUBMODULES = bzip2 doctest lzma-sdk misa77 ucl valgrind zlib zstd
 
 $(foreach 1,$(SUBMODULES),$(if $(wildcard vendor/$1/[CL]*),,\
   $(error ERROR: missing git submodule '$1'; run 'git submodule update --init')))
