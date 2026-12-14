@@ -272,10 +272,13 @@ set(UPX_CONFIG_DISABLE_BZIP2 ON)   # bzip2 is currently not used; we might need 
 # like the MSVC "build by hand" CI job (-DWITH_ZSTD=0)
 option(UPX_CONFIG_DISABLE_ZSTD "Do not build with zstd." OFF)
 # misa77: --misa77 method for amd64/arm64 win64 PE. Its compressor in vendor/misa77
-# needs C++20 and gcc or clang; without them UPX is built without misa77.
+# needs a 64-bit host, C++20 and gcc or clang; without them UPX is built without misa77.
 option(UPX_CONFIG_DISABLE_MISA77 "Do not build with misa77." OFF)
 if(NOT UPX_CONFIG_DISABLE_MISA77)
-    if(NOT GNU_FRONTEND OR NOT "cxx_std_20" IN_LIST CMAKE_CXX_COMPILE_FEATURES)
+    if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
+        message(STATUS "misa77: needs a 64-bit host; building without misa77")
+        set(UPX_CONFIG_DISABLE_MISA77 ON)
+    elseif(NOT GNU_FRONTEND OR NOT "cxx_std_20" IN_LIST CMAKE_CXX_COMPILE_FEATURES)
         message(STATUS "misa77: needs gcc or clang with C++20; building without misa77")
         set(UPX_CONFIG_DISABLE_MISA77 ON)
     endif()
