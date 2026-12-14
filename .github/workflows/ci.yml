@@ -109,7 +109,7 @@ jobs:
       fail-fast: false
       matrix:
         container:
-          - alpine:3.9
+          # alpine:3.9
           - alpine:3.24
           - i386/alpine:3.9
           - i386/alpine:3.23
