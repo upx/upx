@@ -89,9 +89,9 @@ If you want to modify the stub sources you'll also need
     only one file of it is built: misc/misa77/compress_misa77_enc.cpp
     includes misa77's baseline code for the host (SSE2 on x86-64, NEON on
     arm64, portable C++ elsewhere), as the library upx_vendor_misa77 in
-    C++20; upx stays C++17. It needs a 64-bit host and gcc or clang;
-    otherwise, or with -DUPX_CONFIG_DISABLE_MISA77=ON, UPX is built without
-    --misa77.
+    C++20; upx stays C++17. It needs a 64-bit little-endian host and gcc
+    or clang; otherwise, or with -DUPX_CONFIG_DISABLE_MISA77=ON, UPX is
+    built without --misa77.
     Decompression uses misa77_d_c.c, also in "upx -t" and "upx -d".
 
 

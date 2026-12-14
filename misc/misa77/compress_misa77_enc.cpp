@@ -35,6 +35,11 @@
 // and the link order its AVX2 file needs (see vendor/misa77 CMakeLists.txt).
 // The compressed output is the same on every host.
 
+// misa77 assumes a little-endian host (CMakeLists.txt builds it only there)
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ != __ORDER_LITTLE_ENDIAN__
+#error "misa77 needs a little-endian host"
+#endif
+
 #if defined(__x86_64__) || defined(_M_X64)
 #include "isa/target_sse2.cpp"
 #define UPX_MISA77_ENC misa77::compress_sse2
