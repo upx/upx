@@ -58,7 +58,7 @@ void misa77_compress_config_t::reset() noexcept { mem_clear(this); }
 unsigned upx_misa77_wrkmem_size(unsigned u_len) { return UPX_MISA77_WRKMEM_SIZE(u_len); }
 
 #if WITH_MISA77
-#include "compress_misa77_enc.h"
+#include "../../misc/misa77/compress_misa77_enc.h"
 #include "../util/membuffer.h"
 
 static int convert_errno_from_misa77(int r) {

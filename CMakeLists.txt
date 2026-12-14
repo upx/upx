@@ -343,12 +343,11 @@ endif() # UPX_CONFIG_DISABLE_ZSTD
 
 if(NOT UPX_CONFIG_DISABLE_MISA77)
 # the misa77 compressor: one file, which includes misa77's code for the host ISA
-add_library(upx_vendor_misa77 STATIC src/compress/compress_misa77_enc.cpp)
+add_library(upx_vendor_misa77 STATIC misc/misa77/compress_misa77_enc.cpp)
 set_property(TARGET upx_vendor_misa77 PROPERTY CXX_STANDARD 20)
 endif() # UPX_CONFIG_DISABLE_MISA77
 
 upx_add_glob_files(upx_SOURCES "src/*.cpp" "src/[cfu]*/*.cpp")
-list(FILTER upx_SOURCES EXCLUDE REGEX "/compress_misa77_enc\\.cpp$") # upx_vendor_misa77
 add_executable(upx ${upx_SOURCES})
 if(NOT UPX_CONFIG_DISABLE_CXX_STANDARD)
     set_property(TARGET upx PROPERTY CXX_STANDARD 17)
