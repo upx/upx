@@ -46,6 +46,12 @@ set(exact_dll "$<TARGET_FILE:upx-test-pe-exact-dll>")
 set(fo "--force-overwrite")
 set(wd "${CMAKE_CURRENT_BINARY_DIR}/XTesting/$<CONFIG>")
 upx_pe_exact_roundtrip(dll "${exact_dll}" dll upx-test-pe-exact-dll-loader "")
+if(UPX_TEST_MISA77)
+    upx_pe_exact_roundtrip(dll-misa77 "${exact_dll}" dll upx-test-pe-exact-dll-loader --misa77)
+    # Check that --misa77 did not fall back to NRV.
+    set_tests_properties(upx-pe-exact-fileinfo-dll-misa77 PROPERTIES
+                         PASS_REGULAR_EXPRESSION ", method 18,")
+endif()
 
 foreach(name IN ITEMS gap empty zero-gap unordered overlay cet)
     set(mode "${name}")
