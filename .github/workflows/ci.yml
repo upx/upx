@@ -467,7 +467,7 @@ jobs:
           - { os: macos-15, gcc: gcc-14, gxx: g++-14, testsuite: true }
           - { os: macos-26, gcc: gcc-15, gxx: g++-15, testsuite: true }
           - { os: xcode-27, gcc: gcc-15, gxx: g++-15, testsuite: true }
-          - { os: macos-15-intel, gcc: gcc-14, gxx: g++-14, testsuite: true }
+          # { os: macos-15-intel, gcc: gcc-14, gxx: g++-14, testsuite: true }
     name: ${{ format('{0} {1}{2}', matrix.os, matrix.xcode_version && 'xcode-' || '',  matrix.xcode_version) }}
     runs-on: ${{ matrix.os }}
     steps:

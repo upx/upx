@@ -38,7 +38,8 @@ jobs:
           - { container: 'alpine:3.22', wine: true,  i686_mingw: true }  # wine-10.7  gcc-14.2
           - { container: 'alpine:3.23', wine: true,  i686_mingw: true }  # wine-10.19 gcc-15.2
           - { container: 'alpine:3.24', wine: true,  i686_mingw: true }  # wine-11.0  gcc-15.2
-          - { container: 'alpine:edge', wine: true,  i686_mingw: true }  # wine-xx.x  gcc-x.x
+          - { container: 'alpine:3.25', wine: true,  i686_mingw: true }  # wine-11.21 gcc-15.2
+          # { container: 'alpine:edge', wine: true,  i686_mingw: true }  # wine-xx.x  gcc-xx.x
     name: ${{ format('container {0}', matrix.container) }}
     runs-on: ubuntu-24.04
     container: ${{ matrix.container }}
