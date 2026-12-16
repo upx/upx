@@ -279,6 +279,7 @@ if(NOT UPX_CONFIG_DISABLE_MISA77)
     if(DEFINED CMAKE_CXX_BYTE_ORDER) # CMake >= 3.20
         set(upx_misa77_byte_order "${CMAKE_CXX_BYTE_ORDER}")
     else()
+        set(upx_misa77_byte_order "")
         include(TestBigEndian)
         test_big_endian(upx_misa77_big_endian)
         if(upx_misa77_big_endian)

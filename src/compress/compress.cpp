@@ -188,8 +188,9 @@ int upx_decompress(const upx_bytep src, unsigned src_len, upx_bytep dst, unsigne
 //
 **************************************************************************/
 
-int upx_test_overlap(const upx_bytep buf, const upx_bytep tbuf, unsigned src_off, unsigned src_len,
-                     unsigned *dst_len, int method, const upx_compress_result_t *cresult) {
+int upx_test_overlap(const upx_bytep buf, const upx_bytep tbuf, const unsigned src_off,
+                     const unsigned src_len, unsigned *dst_len, int method,
+                     const upx_compress_result_t *cresult) {
     int r = UPX_E_ERROR;
 
     if (cresult && cresult->debug.method == 0)
@@ -197,7 +198,7 @@ int upx_test_overlap(const upx_bytep buf, const upx_bytep tbuf, unsigned src_off
 
     assert(*dst_len > 0);
     assert(src_len < *dst_len); // must be compressed
-    unsigned overlap_overhead = src_off + src_len - *dst_len;
+    const unsigned overlap_overhead = src_off + src_len - *dst_len;
     assert((int) overlap_overhead > 0);
 
     const unsigned orig_dst_len = *dst_len;

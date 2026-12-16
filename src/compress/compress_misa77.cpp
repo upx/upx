@@ -145,7 +145,7 @@ int upx_misa77_test_overlap(const upx_bytep buf, const upx_bytep tbuf, const uns
                             const upx_compress_result_t *cresult) {
     assert(method == M_MISA77);
 
-    if (src_off < UPX_MISA77_INPLACE_MARGIN(src_len))
+    if (src_off < UPX_MISA77_INPLACE_MARGIN(*dst_len))
         return UPX_E_ERROR;
 
     const unsigned saved_dst_len = *dst_len;

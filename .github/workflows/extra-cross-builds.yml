@@ -84,7 +84,6 @@ jobs:
           - { container: 'ubuntu:26.04', target: g++-powerpc64le-linux-gnu, qemu: qemu-ppc64le -cpu power11, extra: -power11 }
           - { container: 'ubuntu:26.04', target: g++-riscv64-linux-gnu, qemu: qemu-riscv64 }
           - { container: 'ubuntu:26.04', target: g++-riscv64-linux-gnu, qemu: qemu-riscv64, extra: -ffast-math }
-          # { container: 'ubuntu:26.04', target: g++-riscv64-linux-gnu, qemu: qemu-riscv64, extra: -flto }
           - { container: 'ubuntu:26.04', target: g++-riscv64-linux-gnu, qemu: qemu-riscv64, extra: -mcmodel-large }
           - { container: 'ubuntu:26.04', target: g++-riscv64-linux-gnu, qemu: qemu-riscv64, extra: -rv64g }
           - { container: 'ubuntu:26.04', target: g++-riscv64-linux-gnu, qemu: qemu-riscv64, extra: -rv64gc }
@@ -92,15 +91,14 @@ jobs:
           - { container: 'ubuntu:26.04', target: g++-riscv64-linux-gnu, qemu: qemu-riscv64, extra: -sifive-p670 }
           - { container: 'ubuntu:26.04', target: g++-riscv64-linux-gnu, qemu: qemu-riscv64, extra: -thead-c906 }
 
-          - { container: 'ubuntu:26.10', target: g++-riscv64-linux-gnu, qemu: qemu-riscv64 }
-          - { container: 'ubuntu:26.10', target: g++-riscv64-linux-gnu, qemu: qemu-riscv64, extra: -rv64g }
-          # { container: 'ubuntu:26.10', target: g++-riscv64-linux-gnu, qemu: qemu-riscv64, extra: -rva20u64 }
-          # { container: 'ubuntu:26.10', target: g++-riscv64-linux-gnu, qemu: qemu-riscv64, extra: -rva22u64 }
-          # { container: 'ubuntu:26.10', target: g++-riscv64-linux-gnu, qemu: qemu-riscv64, extra: -rva23u64 }
-          # { container: 'ubuntu:26.10', target: g++-riscv64-linux-gnu, qemu: qemu-riscv64, extra: -sifive-p870 }
-          - { container: 'ubuntu:26.10', target: g++-riscv64-linux-gnu, qemu: qemu-riscv64, extra: -thead-c906 }
-
           - { container: 'ubuntu:27.04', target: g++-riscv64-linux-gnu, qemu: qemu-riscv64 }
+          # { container: 'ubuntu:27.04', target: g++-riscv64-linux-gnu, qemu: qemu-riscv64, extra: -flto }
+          - { container: 'ubuntu:27.04', target: g++-riscv64-linux-gnu, qemu: qemu-riscv64, extra: -rv64g }
+          - { container: 'ubuntu:27.04', target: g++-riscv64-linux-gnu, qemu: qemu-riscv64, extra: -rva20u64 }
+          - { container: 'ubuntu:27.04', target: g++-riscv64-linux-gnu, qemu: qemu-riscv64, extra: -rva22u64 }
+          - { container: 'ubuntu:27.04', target: g++-riscv64-linux-gnu, qemu: qemu-riscv64, extra: -rva23u64 }
+          # { container: 'ubuntu:27.04', target: g++-riscv64-linux-gnu, qemu: qemu-riscv64, extra: -sifive-p870 }
+          - { container: 'ubuntu:27.04', target: g++-riscv64-linux-gnu, qemu: qemu-riscv64, extra: -thead-c906 }
 
           - { container: 'ubuntu:20.04', target: g++-mingw-w64-i686, wine: wine }
           - { container: 'ubuntu:20.04', target: g++-mingw-w64-x86-64, wine: wine }
@@ -157,9 +155,9 @@ jobs:
           - { container: 'ubuntu:26.04', target: g++-sh4-linux-gnu, qemu: qemu-sh4 }
           - { container: 'ubuntu:26.04', target: g++-sparc64-linux-gnu, qemu: qemu-sparc64 }
 
-          - { container: 'ubuntu:26.10', target: g++-loongarch64-linux-gnu, qemu: qemu-loongarch64 }
-          - { container: 'ubuntu:26.10', target: g++-loongarch64-linux-gnu, qemu: qemu-loongarch64, extra: -la464 }
-          - { container: 'ubuntu:26.10', target: g++-loongarch64-linux-gnu, qemu: qemu-loongarch64, extra: -la664 }
+          - { container: 'ubuntu:27.04', target: g++-loongarch64-linux-gnu, qemu: qemu-loongarch64 }
+          - { container: 'ubuntu:27.04', target: g++-loongarch64-linux-gnu, qemu: qemu-loongarch64, extra: -la464 }
+          - { container: 'ubuntu:27.04', target: g++-loongarch64-linux-gnu, qemu: qemu-loongarch64, extra: -la664 }
 
     runs-on: ubuntu-24.04
     container: ${{ matrix.container }}
@@ -323,6 +321,7 @@ jobs:
             export UPX_CONFIG_DISABLE_CXX_STANDARD=ON
           fi
           echo -e "CC=$CC\nCXX=$CXX" >> $GITHUB_ENV
+          [[ "${{ matrix.container }}" == 'ubuntu:20.04' ]] && export UPX_CONFIG_DISABLE_MISA77=ON
           make UPX_XTARGET=xtarget/${toolchain} xtarget/all
 
       - run: set -x; $CC --version; $CXX --version
