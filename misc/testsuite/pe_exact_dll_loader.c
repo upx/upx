@@ -1,7 +1,7 @@
 #include <windows.h>
 #include <string.h>
 
-typedef int (*status_fn_t)(void);
+typedef int (*status_fn_t)(HMODULE);
 typedef int (*tls_add_fn_t)(int);
 
 static DWORD WINAPI check_thread_tls(LPVOID argument) {
@@ -20,7 +20,7 @@ int main(int argc, char **argv) {
         return 3;
     status_fn_t status =
         (status_fn_t) (void (*)(void)) GetProcAddress(module, "pe_exact_dll_status");
-    if (!status || !status())
+    if (!status || !status(no_tls ? NULL : module))
         return 4;
     if (no_tls)
         return FreeLibrary(module) ? 0 : 7;

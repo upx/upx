@@ -313,7 +313,8 @@ section PETLSC
         LDADDR  x9, FlushInstructionCache
         ldr     x9, [x9]
         blr     x9
-        mov     x0, x19                          // tls_module_base (image base region)
+        LDVAL   x0, tls_module_base
+        add     x0, x19, x0                     // module base
         mov     w1, #1                           // DLL_PROCESS_ATTACH
         mov     x2, xzr                          // reserved
         bl      PETLSC2

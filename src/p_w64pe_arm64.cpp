@@ -192,8 +192,10 @@ void PackW64PeArm64::defineSymbols(unsigned ncsection, unsigned upxsection, unsi
         linker->defineSymbol("misa77_wrkmem", stub_wrkmem_rva - rvamin); // from x19
     }
 
-    if (use_tls_callbacks)
+    if (use_tls_callbacks) {
         linker->defineSymbol("tls_callbacks_ptr", tlscb_ptr - ih.imagebase);
+        linker->defineSymbol("tls_module_base", 0u - rvamin);
+    }
 
     linker->defineSymbol("START", upxsection);
 }

@@ -356,11 +356,17 @@ Disassembly of section PETLSC:
                         3c: R_AARCH64_PREL32    FlushInstructionCache
   40:   f9400129        ldr     x9, [x9]
   44:   d63f0120        blr     x9
-  48:   aa1303e0        mov     x0, x19
-  4c:   52800021        mov     w1, #0x1                        // #1
-  50:   aa1f03e2        mov     x2, xzr
-  54:   94000000        bl      0 <PETLSC>
-                        54: R_AARCH64_CALL26    PETLSC2
+  48:   10000091        adr     x17, 58 <PETLSC+0x58>
+  4c:   b9400230        ldr     w16, [x17]
+  50:   93407e00        sxtw    x0, w16
+  54:   14000002        b       5c <PETLSC+0x5c>
+  58:   00000000        .inst   0x00000000 ; undefined
+                        58: R_AARCH64_ABS32     tls_module_base
+  5c:   8b000260        add     x0, x19, x0
+  60:   52800021        mov     w1, #0x1                        // #1
+  64:   aa1f03e2        mov     x2, xzr
+  68:   94000000        bl      0 <PETLSC>
+                        68: R_AARCH64_CALL26    PETLSC2
 
 Disassembly of section PEDOJUMP:
 
