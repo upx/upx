@@ -384,8 +384,8 @@ unsigned Packer::findOverlapOverhead(const byte *buf, const byte *tbuf, unsigned
         assert(m <= high);
         assert(m < overhead || overhead == 0);
         nr++;
-        bool success = testOverlappingDecompression(buf, tbuf, m);
-        // printf("testOverlapOverhead(%d): %d %d: %d -> %d\n", nr, low, high, m, (int)success);
+        const bool success = testOverlappingDecompression(buf, tbuf, m);
+        NO_printf("testOverlapOverhead(%d): %d %d: %d -> %d\n", nr, low, high, m, (int) success);
         if (success) {
             overhead = m;
             // Succeed early if m lies in [low .. low+range-1], i.e. if
@@ -460,7 +460,7 @@ void Packer::copyOverlay(OutputFile *fo, unsigned overlay, MemBuffer &buf, bool 
     assert((int) buf_size > 0);
 
     do {
-        unsigned len = overlay < buf_size ? overlay : buf_size;
+        const unsigned len = overlay < buf_size ? overlay : buf_size;
         fi->readx(buf, len);
         fo->write(buf, len);
         overlay -= len;

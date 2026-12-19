@@ -144,7 +144,14 @@ typedef unsigned short u16;
 typedef short s16;
 typedef unsigned int u32;
 typedef unsigned long long u64;
-#if defined(__UINTPTR_TYPE__)
+/* -DUPX_ZSTD_TEST_UPTR16=1 (tests only): a 16-byte uptr, as with a CHERI
+   capability, here an unsigned __int128 next to 8-byte pointers */
+#ifndef UPX_ZSTD_TEST_UPTR16
+#define UPX_ZSTD_TEST_UPTR16 0
+#endif
+#if UPX_ZSTD_TEST_UPTR16
+typedef unsigned __int128 uptr;
+#elif defined(__UINTPTR_TYPE__)
 typedef __UINTPTR_TYPE__ uptr;
 #elif defined(_WIN64) /* LLP64: long is 32-bit */
 typedef unsigned long long uptr;
@@ -154,7 +161,8 @@ typedef unsigned long uptr;
 
 typedef char upx_zstd_assert_u32[sizeof(u32) == 4 ? 1 : -1];
 typedef char upx_zstd_assert_u64[sizeof(u64) == 8 ? 1 : -1];
-typedef char upx_zstd_assert_uptr[sizeof(uptr) == sizeof(void *) ? 1 : -1];
+typedef char
+    upx_zstd_assert_uptr[sizeof(uptr) == (UPX_ZSTD_TEST_UPTR16 ? 16 : sizeof(void *)) ? 1 : -1];
 
 #if (defined(__GNUC__) || defined(__clang__)) && !defined(__OPTIMIZE_SIZE__)
 #define INLINE static __inline__ __attribute__((__always_inline__))
@@ -295,6 +303,35 @@ SMALLFN u32 rdle(const byte *p, unsigned n) {
 
 INLINE u32 le16(const byte *p) { return p[0] | (u32) p[1] << 8; }
 
+/* x86 loads and stores 4 and 8 bytes at any address: a packed struct
+   says so to the compiler, with no call to memcpy (gcc 3.4) */
+#if (defined(__i386__) || defined(__x86_64__)) && (defined(__GNUC__) || defined(__clang__))
+#define X86 1
+typedef struct {
+    u32 v;
+} __attribute__((__packed__, __may_alias__)) u32_any;
+typedef struct {
+    u64 v;
+} __attribute__((__packed__, __may_alias__)) u64_any;
+#define LD32(p)    (((const u32_any *) (const void *) (p))->v)
+#define ST32(p, x) (((u32_any *) (void *) (p))->v = (x))
+#define LD64(p)    (((const u64_any *) (const void *) (p))->v)
+#define ST64(p, x) (((u64_any *) (void *) (p))->v = (x))
+/* a register: 4 or 8 bytes; uptr when it is one, not where a pointer
+   is wider (16 bytes for a CHERI capability) */
+#if UPX_ZSTD_TEST_UPTR16 || (defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ > 8)
+typedef u64 word;
+#else
+typedef uptr word;
+#endif
+typedef struct {
+    word v;
+} __attribute__((__packed__, __may_alias__)) word_any;
+#define STW(p, x) (((word_any *) (void *) (p))->v = (x))
+#else
+#define X86 0
+#endif
+
 /* __builtin_memcpy with a fixed size is expanded inline, except where
    unaligned access is missing and the compiler gives up: gcc 4.1 calls
    memcpy on ARMv4/v5 (UPX's arm stubs), so there the bytes are copied */
@@ -355,7 +392,7 @@ INLINE unsigned ctz64(u64 v) {
     __asm__("bsfq %1,%0" : "=r"(r) : "rm"(v) : "cc");
     return (unsigned) r;
 }
-#elif (defined(__GNUC__) || defined(__clang__)) && (defined(_LP64) || defined(_WIN64))
+#elif (defined(__GNUC__) || defined(__clang__)) && (defined(__LP64__) || defined(_WIN64))
 INLINE unsigned ctz64(u64 v) { return (unsigned) __builtin_ctzll(v); }
 #elif defined(_MSC_VER) && (defined(_M_X64) || defined(_M_ARM64))
 /* MSVC Win64: the intrinsic, declared here instead of with <intrin.h> */
@@ -393,6 +430,7 @@ INLINE unsigned ctz64(u64 v) {
 #endif
 #endif
 
+#if UPX_ZSTD_FAST || !X86 /* the x86 stub copies words */
 INLINE void copy8(byte *d, const byte *s) {
 #if BUILTIN_MEMCPY
     __builtin_memcpy(d, s, 8);
@@ -402,12 +440,57 @@ INLINE void copy8(byte *d, const byte *s) {
         d[i] = s[i];
 #endif
 }
+#endif
+
+#if X86 && !UPX_ZSTD_FAST
+/* a match closer than 8 (runs), n > 16: its first P bytes one by one, P
+   the multiple of the distance in 8 .. 14; then each 8 bytes from P
+   back, which are final. Out of copy_fwd(): its registers would cost
+   every call. */
+static NOINLINE void copy_near(byte *d, const byte *s, u32 n) {
+    u32 P = (u32) (d - s), i;
+    while (P < 8)
+        P += (u32) (d - s);
+    for (i = 0; i < P; i++)
+        d[i] = s[i];
+    for (; i + 8 <= n; i += 8)
+        ST64(d + i, LD64(d + i - P));
+    for (; i < n; i++)
+        d[i] = d[i - P];
+}
+#endif
 
 /* forward copy, d <= s or d >= s + n (also correct for in-place use) */
 SMALLFN void copy_fwd(byte *d, const byte *s, u32 n) {
+#if X86 && !UPX_ZSTD_FAST
+    /* 8 bytes at a time, the last 8 (or the last 4 of 4 .. 7) again from
+       their end: they overlap bytes already copied, which hold their
+       final values (d and s are at least 8 apart), and nothing past d + n
+       is written */
+    if ((uptr) s - (uptr) d >= 8 && (uptr) d - (uptr) s >= 8) {
+        if (n >= 8) {
+            byte *de = d + n - 8;
+            const byte *se = s + n - 8;
+            for (; n > 8; n -= 8, d += 8, s += 8)
+                ST64(d, LD64(s));
+            ST64(de, LD64(se));
+            return;
+        }
+        if (n >= 4) {
+            u32 x = LD32(s), y = LD32(s + n - 4);
+            ST32(d, x);
+            ST32(d + n - 4, y);
+            return;
+        }
+    } else if (d > s && n > 16) {
+        copy_near(d, s, n);
+        return;
+    }
+#else
     if ((uptr) s - (uptr) d >= 8 && (uptr) d - (uptr) s >= 8)
         for (; n >= 8; n -= 8, d += 8, s += 8)
             copy8(d, s);
+#endif
     while (n--)
         *d++ = *s++;
 }
@@ -429,6 +512,12 @@ INLINE void copy_raw(byte *d, const byte *s, u32 n) {
 
 /* n copies of c (RLE blocks and literals) */
 INLINE void fill(byte *d, byte c, u32 n) {
+#if X86 && !UPX_ZSTD_FAST
+    /* a word at a time */
+    word v = c * (~(word) 0 / 255);
+    for (; n >= sizeof(word); n -= sizeof(word), d += sizeof(word))
+        STW(d, v);
+#endif
 #if UPX_ZSTD_FAST
     /* 16 at a time without the vectorizer (and without memset) */
     u64 v = c * 0x0101010101010101ull;
@@ -606,7 +695,13 @@ INLINE void br_skip(br_t *b, unsigned k) {
 /* k <= 31 bits; the fast build: the caller refills */
 SMALLFN u32 br_read(br_t *b, unsigned k) {
     u32 v;
-#if !UPX_ZSTD_FAST
+#if X86 && !UPX_ZSTD_FAST
+    /* br_fill(), without the call */
+    while (b->n < BC_BITS - 8 && b->p > b->s) {
+        b->c = (b->c << 8) | *--b->p;
+        b->n += 8;
+    }
+#elif !UPX_ZSTD_FAST
     br_fill(b);
 #endif
     v = br_look(b, k);
@@ -1020,16 +1115,40 @@ static NOINLINE void huf_stream(const u16 *huf, unsigned log, br_t *pb, byte *op
         *op++ = HUF_SYM(e);
         k--;
     }
+#elif X86
+    /* the reader in scalars, which gcc 3.4 keeps in registers (a local
+       br_t stays in memory); x86 shifts a u64 by a variable inline */
+    bc_t c = pb->c;
+    int n = pb->n;
+    const byte *p = pb->p, *const s = pb->s;
+    (void) fast;
+    while (k--) {
+        int m;
+        u32 v, e;
+        while (n < BC_BITS - 8 && p > s) { /* br_fill() */
+            c = (c << 8) | *--p;
+            n += 8;
+        }
+        m = n - (int) log; /* br_look() */
+        v = m >= 0 ? (u32) (c >> m) : m > -32 ? (u32) (c << -m) : 0;
+        e = huf[v & ((1u << log) - 1)];
+        *op++ = HUF_SYM(e);
+        n -= (int) HUF_NB(e); /* br_skip() */
+        if (n < -64)
+            n = -64;
+    }
+    pb->c = c, pb->n = n, pb->p = p;
 #else
-    /* a local copy too, field by field: gcc 3.4 copies a 20-byte struct
-       on i386 with a call to memcpy. Reading through pb instead is about
-       100 B smaller but 20% slower on Huffman literals: each output
-       byte store might change *pb, so gcc reloads it. */
+    /* not x86: a local copy, field by field (gcc 3.4 copied a whole
+       20-byte struct on i386 with a call to memcpy). Reading through pb
+       instead is about 100 B smaller but 20% slower on Huffman literals:
+       each output byte store might change *pb, so gcc reloads it. */
     br_t bl;
 #define HUF_BR (&bl)
     bl.c = pb->c, bl.n = pb->n, bl.p = pb->p, bl.s = pb->s;
     (void) fast;
 #endif
+#if UPX_ZSTD_FAST || !X86
     while (k--) {
         u32 e;
 #if UPX_ZSTD_FAST
@@ -1046,6 +1165,7 @@ static NOINLINE void huf_stream(const u16 *huf, unsigned log, br_t *pb, byte *op
     *pb = b;
 #else
     pb->c = bl.c, pb->n = bl.n, pb->p = bl.p, pb->s = bl.s;
+#endif
 #endif
 #undef HUF_BR
 }
@@ -1919,6 +2039,8 @@ int UPX_ZSTD_CALL upx_zstd_content_size(const unsigned char *src, unsigned src_l
 #undef HUF_NB
 #undef HUF_SYM
 #undef INLINE
+#undef LD32
+#undef LD64
 #undef LL_MAX_LOG
 #undef LL_MAX_SYM
 #undef MAGIC
@@ -1935,7 +2057,11 @@ int UPX_ZSTD_CALL upx_zstd_content_size(const unsigned char *src, unsigned src_l
 #undef SEQ_BZHI
 #undef SKIP_MAGIC
 #undef SMALLFN
+#undef ST32
+#undef ST64
+#undef STW
 #undef UPX_ZSTD_EXTERN_C
+#undef X86
 
 #endif /* UPX_ZSTD_INTERFACE_ONLY */
 

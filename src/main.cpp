@@ -32,6 +32,7 @@
 #include "packer.h"            // Packer::isValidCompressionMethod()
 #include "p_elf.h"             // ELFOSABI_xxx
 #include "compress/compress.h" // upx_ucl_init()
+#include "util/membuffer.h"
 
 /*************************************************************************
 // options
@@ -1406,6 +1407,14 @@ int __acc_cdecl_main main(int argc, char *argv[]) /*noexcept*/ {
         std::terminate();
     }
 #endif
+
+    if (opt->debug.debug_level >= 2) {
+        fprintf(stderr, "\nMemBuffer stats: %lld %lld %lld %lld\n",
+                upx_uint64_t(MemBuffer::stats.global_alloc_counter),
+                upx_uint64_t(MemBuffer::stats.global_dealloc_counter),
+                upx_uint64_t(MemBuffer::stats.global_total_bytes),
+                upx_uint64_t(MemBuffer::stats.global_total_active_bytes));
+    }
 
 #if 0 && defined(__GLIBC__)
     // malloc_stats();

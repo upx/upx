@@ -162,9 +162,25 @@ typedef unsigned char byte;
 typedef unsigned short u16;
 typedef unsigned int u32;
 typedef unsigned long long u64;
+/* -DUPX_MISA77_TEST_UPTR16=1 (tests only): a 16-byte uptr, as with a CHERI
+   capability, here an unsigned __int128 next to 8-byte pointers */
+#ifndef UPX_MISA77_TEST_UPTR16
+#define UPX_MISA77_TEST_UPTR16 0
+#endif
+#if UPX_MISA77_TEST_UPTR16
+typedef unsigned __int128 uptr;
+#elif defined(__UINTPTR_TYPE__)
+typedef __UINTPTR_TYPE__ uptr;
+#elif defined(_WIN64) /* LLP64: long is 32-bit */
+typedef unsigned long long uptr;
+#else
+typedef unsigned long uptr;
+#endif
 
 typedef char upx_misa77_assert_u32[sizeof(u32) == 4 ? 1 : -1];
 typedef char upx_misa77_assert_u64[sizeof(u64) == 8 ? 1 : -1];
+typedef char
+    upx_misa77_assert_uptr[sizeof(uptr) == (UPX_MISA77_TEST_UPTR16 ? 16 : sizeof(void *)) ? 1 : -1];
 
 #if (defined(__GNUC__) || defined(__clang__)) && !defined(__OPTIMIZE_SIZE__)
 #define INLINE static __inline__ __attribute__((__always_inline__))
@@ -296,7 +312,13 @@ typedef struct {
 typedef struct {
     u64 v;
 } __attribute__((__packed__, __may_alias__)) u64_any;
-typedef unsigned long word; /* a register: 4 or 8 bytes */
+/* a register: 4 or 8 bytes; uptr when it is one, not where a pointer
+   is wider (16 bytes for a CHERI capability) */
+#if UPX_MISA77_TEST_UPTR16 || (defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ > 8)
+typedef u64 word;
+#else
+typedef uptr word;
+#endif
 typedef struct {
     word v;
 } __attribute__((__packed__, __may_alias__)) word_any;
@@ -1431,8 +1453,9 @@ static OUTOFLINE int run_commands(wrk_t *w, const byte *const *q, const u32 *cnt
 #define SUB_WORD(k)                                                                                \
     (x = LDW(lp + (k)), y = LDW(r + (k)), STW(o + (k), ((x & ~h) + (y & ~h)) ^ ((x ^ y) & h)))
                 SUB_WORD(0);
-                SUB_WORD(sizeof(word));
-                if (sizeof(word) == 4) {
+                if (sizeof(word) < 16)
+                    SUB_WORD(sizeof(word));
+                if (sizeof(word) < 8) {
                     SUB_WORD(8);
                     SUB_WORD(12);
                 }
@@ -1752,6 +1775,9 @@ int UPX_MISA77_CALL upx_misa77_content_size(const unsigned char *src, unsigned s
 #undef FLAGS_ENTROPY
 #undef HUF_LOG
 #undef INLINE
+#undef LD32
+#undef LD64
+#undef LDW
 #undef LE_MEMCPY
 #undef LIT_GAP
 #undef MAX_CELLS
@@ -1765,6 +1791,8 @@ int UPX_MISA77_CALL upx_misa77_content_size(const unsigned char *src, unsigned s
 #undef SELECT
 #undef SMALL_LIM
 #undef SPLIT
+#undef ST64
+#undef STW
 #undef SUFFIX
 #undef S_CMD
 #undef S_F1
@@ -1778,5 +1806,6 @@ int UPX_MISA77_CALL upx_misa77_content_size(const unsigned char *src, unsigned s
 #undef S_O3M
 #undef WRK_HEAD
 #undef WRK_SLACK
+#undef X86
 
 #endif /* UPX_MISA77_INTERFACE_ONLY */

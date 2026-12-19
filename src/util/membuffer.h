@@ -231,9 +231,6 @@ public:
         return (U) subref_impl(errfmt, skip, take);
     }
 
-private:
-    noinline void *subref_impl(const char *errfmt, size_t skip, size_t take) may_throw;
-
     // static debug stats
     struct Stats {
         upx_std_atomic(upx_uint32_t) global_alloc_counter;
@@ -248,6 +245,9 @@ private:
 #endif
     };
     static Stats stats;
+
+private:
+    noinline void *subref_impl(const char *errfmt, size_t skip, size_t take) may_throw;
 
 #if DEBUG
     // debugging aid
