@@ -138,6 +138,10 @@ OPTIONS
 
     --no-lzma: do not use LZMA compression
 
+    --no-zstd: do not use Zstandard with --brute and --all-methods
+
+    --no-misa77: do not use misa77 with --brute and --all-methods
+
     --zstd: use Zstandard [linux/amd64, linux/arm64 and win64/pe only;
     decompresses much faster than LZMA, compresses better than NRV; other
     formats warn and use NRV]

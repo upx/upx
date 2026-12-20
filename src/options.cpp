@@ -180,6 +180,67 @@ TEST_CASE("getopt") {
         CHECK(opt->all_methods_use_lzma == -1);
         CHECK(opt->method == -1);
     }
+    SUBCASE("--no-zstd") {
+        const char *a[] = {a0, "--brute", "--no-zstd", nullptr};
+        test_options(a);
+        CHECK(opt->all_methods);
+        CHECK(opt->all_methods_no_zstd);
+    }
+    SUBCASE("--no-zstd") {
+        const char *a[] = {a0, "--no-zstd", "--brute", nullptr};
+        test_options(a);
+        CHECK(opt->all_methods);
+        CHECK(opt->all_methods_no_zstd);
+    }
+#if (WITH_ZSTD) // without it "--zstd" is an illegal method
+    SUBCASE("--no-zstd") {
+        const char *a[] = {a0, "--zstd", "--no-zstd", nullptr};
+        test_options(a);
+        CHECK(opt->all_methods_no_zstd);
+        CHECK(opt->method == -1);
+    }
+    SUBCASE("--no-zstd") {
+        const char *a[] = {a0, "--no-zstd", "--zstd", nullptr};
+        test_options(a);
+        CHECK(!opt->all_methods_no_zstd);
+        CHECK(opt->method == M_ZSTD);
+    }
+#endif
+    SUBCASE("--no-zstd") {
+        const char *a[] = {a0, "--brute", "--no-lzma", "--no-zstd", nullptr};
+        test_options(a);
+        CHECK(opt->all_methods);
+        CHECK(opt->all_methods_use_lzma == -1);
+        CHECK(opt->all_methods_no_zstd);
+    }
+
+    SUBCASE("--no-misa77") {
+        const char *a[] = {a0, "--brute", "--no-misa77", nullptr};
+        test_options(a);
+        CHECK(opt->all_methods);
+        CHECK(opt->all_methods_no_misa77);
+        CHECK(!opt->all_methods_no_zstd);
+    }
+#if (WITH_MISA77) // without it "--misa77" is an illegal method (32-bit hosts)
+    SUBCASE("--no-misa77") {
+        const char *a[] = {a0, "--misa77", "--no-misa77", nullptr};
+        test_options(a);
+        CHECK(opt->all_methods_no_misa77);
+        CHECK(opt->method == -1);
+    }
+    SUBCASE("--no-misa77") {
+        const char *a[] = {a0, "--no-misa77", "--misa77", nullptr};
+        test_options(a);
+        CHECK(!opt->all_methods_no_misa77);
+        CHECK(opt->method == M_MISA77);
+    }
+#endif
+    SUBCASE("--no-misa77") {
+        const char *a[] = {a0, "--brute", "--no-zstd", "--no-misa77", nullptr};
+        test_options(a);
+        CHECK(opt->all_methods_no_zstd);
+        CHECK(opt->all_methods_no_misa77);
+    }
 
     opt = saved_opt;
 }

@@ -16,6 +16,8 @@ Changes in 5.9.0 (XX XXX XXXX):
     libraries, also tried by --brute and --all-methods
   * linux/amd64, linux/arm64: 'upx -t' also checks the decompressor that
     is stored in packed ELF files, not only the compressed data
+  * new options '--no-zstd' and '--no-misa77', like '--no-lzma': --brute and
+    --all-methods do not try that method
   * bug fixes - see https://github.com/upx/upx/milestone/10
 
 ==================================================================

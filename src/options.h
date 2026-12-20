@@ -75,10 +75,12 @@ struct Options final {
     bool ultra_brute;
     bool all_methods; // try all available compression methods
     int all_methods_use_lzma;
-    bool all_filters; // try all available filters
-    bool no_filter;   // force no filter
-    bool prefer_ucl;  // prefer UCL
-    bool exact;       // user requires byte-identical decompression
+    bool all_methods_no_zstd;   // --no-zstd: --brute and --all-methods skip M_ZSTD
+    bool all_methods_no_misa77; // --no-misa77: --brute and --all-methods skip M_MISA77
+    bool all_filters;           // try all available filters
+    bool no_filter;             // force no filter
+    bool prefer_ucl;            // prefer UCL
+    bool exact;                 // user requires byte-identical decompression
 
     // other options
     int backup;

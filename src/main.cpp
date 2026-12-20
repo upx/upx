@@ -466,12 +466,24 @@ static noinline int do_option(int optc, const char *arg) {
         opt->prefer_ucl = true;
         break;
     case 725:
+        opt->all_methods_no_zstd = false;
         if (!set_method(M_ZSTD, -1))
             e_method(M_ZSTD, opt->level);
         break;
     case 726:
+        opt->all_methods_no_misa77 = false;
         if (!set_method(M_MISA77, -1))
             e_method(M_MISA77, opt->level);
+        break;
+    case 727: // --no-zstd, like --no-lzma
+        opt->all_methods_no_zstd = true;
+        if (M_IS_ZSTD(opt->method))
+            opt->method = -1;
+        break;
+    case 728: // --no-misa77, like --no-lzma
+        opt->all_methods_no_misa77 = true;
+        if (M_IS_MISA77(opt->method))
+            opt->method = -1;
         break;
 
     // compression level
@@ -900,13 +912,15 @@ int main_get_options(int argc, char **argv) {
         {"color", 0x10, N, 514},
 
         // compression method
-        {"nrv2b", 0x10, N, 702},   // --nrv2b
-        {"nrv2d", 0x10, N, 704},   // --nrv2d
-        {"nrv2e", 0x10, N, 705},   // --nrv2e
-        {"lzma", 0x10, N, 721},    // --lzma
-        {"zstd", 0x10, N, 725},    // --zstd
-        {"misa77", 0x10, N, 726},  // --misa77
-        {"no-lzma", 0x10, N, 722}, // disable all_methods_use_lzma
+        {"nrv2b", 0x10, N, 702},     // --nrv2b
+        {"nrv2d", 0x10, N, 704},     // --nrv2d
+        {"nrv2e", 0x10, N, 705},     // --nrv2e
+        {"lzma", 0x10, N, 721},      // --lzma
+        {"zstd", 0x10, N, 725},      // --zstd
+        {"misa77", 0x10, N, 726},    // --misa77
+        {"no-lzma", 0x10, N, 722},   // disable all_methods_use_lzma
+        {"no-zstd", 0x10, N, 727},   // --brute and --all-methods skip zstd
+        {"no-misa77", 0x10, N, 728}, // --brute and --all-methods skip misa77
         {"prefer-nrv", 0x10, N, 723},
         {"prefer-ucl", 0x10, N, 724},
         // compression settings
@@ -1082,13 +1096,15 @@ void main_get_envoptions() {
         {"exact", 0x10, N, 525}, // user requires byte-identical decompression
 
         // compression method
-        {"nrv2b", 0x10, N, 702},   // --nrv2b
-        {"nrv2d", 0x10, N, 704},   // --nrv2d
-        {"nrv2e", 0x10, N, 705},   // --nrv2e
-        {"lzma", 0x10, N, 721},    // --lzma
-        {"zstd", 0x10, N, 725},    // --zstd
-        {"misa77", 0x10, N, 726},  // --misa77
-        {"no-lzma", 0x10, N, 722}, // disable all_methods_use_lzma
+        {"nrv2b", 0x10, N, 702},     // --nrv2b
+        {"nrv2d", 0x10, N, 704},     // --nrv2d
+        {"nrv2e", 0x10, N, 705},     // --nrv2e
+        {"lzma", 0x10, N, 721},      // --lzma
+        {"zstd", 0x10, N, 725},      // --zstd
+        {"misa77", 0x10, N, 726},    // --misa77
+        {"no-lzma", 0x10, N, 722},   // disable all_methods_use_lzma
+        {"no-zstd", 0x10, N, 727},   // --brute and --all-methods skip zstd
+        {"no-misa77", 0x10, N, 728}, // --brute and --all-methods skip misa77
         {"prefer-nrv", 0x10, N, 723},
         {"prefer-ucl", 0x10, N, 724},
 

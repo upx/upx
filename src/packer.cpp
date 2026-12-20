@@ -930,6 +930,10 @@ int Packer::prepareMethods(int *methods, int ph_method, const int *all_methods) 
             continue;
         if (opt->all_methods && opt->all_methods_use_lzma != 1 && M_IS_LZMA(method))
             continue;
+        if (opt->all_methods && opt->all_methods_no_zstd && M_IS_ZSTD(method))
+            continue;
+        if (opt->all_methods && opt->all_methods_no_misa77 && M_IS_MISA77(method))
+            continue;
         // check duplicate
         assert(Packer::isValidCompressionMethod(method));
         for (int i = 0; i < nmethods; i++)
