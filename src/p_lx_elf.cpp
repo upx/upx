@@ -7920,6 +7920,103 @@ void PackLinuxElf64::un_DT_INIT(
     }
 }
 
+// "upx -t": unpack(nullptr) checks the compressed data, but not the
+// loader, which only matters when the packed program runs. pack3() stores
+// the adler32 of the loader in l_info.l_checksum (PackUnix::patchLoaderChecksum).
+void PackLinuxElf64::test()
+{
+    super::test();
+    checkLoaderChecksum();
+}
+
+// Where the loader is, as l_info.l_checksum covers it:
+//   main program: from the entry point (arm64: 4 bytes before it) to the
+//     end of the PT_LOAD that contains it
+//   shared library: e_entry holds the file offset of the loader (only the
+//     low 32 bits, without the load address; see PackLinuxElf::pack3),
+//     to the end of the PT_LOAD that contains that file offset
+// This holds for the UPX versions in checkLoaderVersion(); the layout of
+// other versions differs (e.g. 3.91 to 3.95 have more words in front of the
+// loader). So the check runs only if the range is plausible and holds the
+// identification string of such a version, which every loader has: else it
+// is skipped, and "upx -t" checks only the compressed data, as before.
+// Only amd64 and arm64, the architectures that were checked.
+void PackLinuxElf64::checkLoaderChecksum()
+{
+    if (e_machine != Elf64_Ehdr::EM_X86_64 && e_machine != Elf64_Ehdr::EM_AARCH64)
+        return;
+    if (UPX_MAGIC_LE32 != get_le32(&linfo.l_magic))
+        return;
+    unsigned const l_lsize = get_te16(&linfo.l_lsize);
+    // as in unpack(): a shared library has PT_DYNAMIC, but not DF_1_PIE
+    bool const is_shlib = elf_find_ptype(Elf64_Phdr::PT_DYNAMIC, phdri, e_phnum) &&
+        !(Elf64_Dyn::DF_1_PIE & elf_unsigned_dynamic(Elf64_Dyn::DT_FLAGS_1));
+    upx_uint64_t const entry = get_te64(&ehdri.e_entry);
+    upx_uint64_t start = 0, end = 0;
+    for (unsigned j = 0; j < e_phnum; ++j) {
+        Elf64_Phdr const *const phdr = &phdri[j];
+        if (!is_LOAD(phdr))
+            continue;
+        upx_uint64_t const offset = get_te64(&phdr->p_offset);
+        upx_uint64_t const filesz = get_te64(&phdr->p_filesz);
+        if (is_shlib) {
+            upx_uint64_t const off = entry & 0xffffffffu;
+            if (offset <= off && off - offset < filesz) {
+                start = off;
+                end = offset + filesz;
+                break;
+            }
+        } else {
+            upx_uint64_t const vaddr = get_te64(&phdr->p_vaddr);
+            if (vaddr <= entry && entry - vaddr < filesz) {
+                start = offset + (entry - vaddr);
+                if (e_machine == Elf64_Ehdr::EM_AARCH64)
+                    start -= 4;
+                end = offset + filesz;
+                break;
+            }
+        }
+    }
+    // plausible: the range is a little smaller than l_lsize, which also
+    // counts some words in front of the loader and padding
+    if (end == 0 || start >= end || end > (upx_uint64_t) file_size || end - start >= l_lsize ||
+        l_lsize - (end - start) > 64)
+        return;
+    unsigned const len = (unsigned) (end - start);
+    MemBuffer buf(len);
+    fi->seek(start, SEEK_SET);
+    fi->readx(buf, len);
+    if (!checkLoaderVersion(raw_bytes(buf, len), len))
+        return;
+    if (upx_adler32(buf, len) != get_te32(&linfo.l_checksum))
+        throw Exception("loader checksum error");
+}
+
+// The identification string in the loader, from getIdentstr() in packer.cpp:
+// "$Id: UPX 4.24 Copyright (C) 1996-2024 ..." or, with --small,
+// "$Id: UPX (C) 1996-2024 ...". True for UPX 3.99 and later (3.99 has
+// 2022, the last 3.9x release 3.96 has 2020): the layout above holds for
+// every release from 3.99 to 5.3.1, programs and shared libraries.
+bool PackLinuxElf64::checkLoaderVersion(byte const *p, unsigned len)
+{
+    static const char id[] = "$Id: UPX ";
+    unsigned const n = sizeof(id) - 1;
+    for (unsigned i = 0; i + n + 18 <= len; ++i) {
+        if (memcmp(p + i, id, n) != 0)
+            continue;
+        byte const *const v = p + i + n;
+        if (isdigit(v[0]) && v[1] == '.' && isdigit(v[2]) && isdigit(v[3])) // "4.24"
+            return (v[0] - '0') * 100 + (v[2] - '0') * 10 + (v[3] - '0') >= 399;
+        if (memcmp(v, "(C) 1996-", 9) == 0 && isdigit(v[9]) && isdigit(v[10]) &&
+            isdigit(v[11]) && isdigit(v[12])) // the year
+            return (v[9] - '0') * 1000 + (v[10] - '0') * 100 + (v[11] - '0') * 10 +
+                       (v[12] - '0') >=
+                   2022;
+        return false;
+    }
+    return false;
+}
+
 void PackLinuxElf64::unpack(OutputFile *fo)
 {
     if (e_phoff != sizeof(Elf64_Ehdr)) {// Phdrs not contiguous with Ehdr
