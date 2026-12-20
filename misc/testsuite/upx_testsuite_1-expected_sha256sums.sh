@@ -218,3 +218,10 @@ e39eb0585611a651716568c7cf377f6445436f2fe116226cee60448df5a81eb9 *amd64-linux.el
 dba21383e87785b2560f18f2d7dd0b1ddb9440bb0ea37d5f75dbccfd714d1067 *amd64-win64.pe/upx-3.95.exe
 800db169f689cf69127723296b96ce9462455b85489d3bc0a6e9fd5659f0c330 *arm64-linux.elf/upx-3.95
 "
+
+# Builds with misa77 also try --misa77 with --all-methods; applied after the
+# __zstd lines above, so these replace both.
+expected_sha256sums__t170_compress_all_methods_no_lzma_5_no_filter__misa77="\
+ca608985936428a4663008f33837429635f6ad54393d18f8d20cc32874b18e62 *amd64-linux.elf/upx-3.91
+2ea8a6ce61b6e9d25a97a74a09913a42098b236e184b87ee65731fb8dc61b53d *arm64-linux.elf/upx-3.95
+"

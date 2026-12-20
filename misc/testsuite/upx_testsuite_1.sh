@@ -239,6 +239,17 @@ if "${run_upx[@]}" --version 2>/dev/null | grep -E '^zstd data compression libra
         printf -v "$v" '%s\n' "$r"
     done
 fi
+# misa77 builds: the same with the expected_sha256sums__*__misa77 variables
+if "${run_upx[@]}" --version 2>/dev/null | grep -E '^misa77 data compression library' >/dev/null; then
+    for z in $(compgen -A variable expected_sha256sums__ | grep '__misa77$'); do
+        v="${z%__misa77}"
+        r=$(Z="${!z}" awk '
+            BEGIN { n = split(ENVIRON["Z"], a, "\n"); for (i = 1; i <= n; i++) if (split(a[i], f, " ") == 2) m[f[2]] = a[i] }
+            ($2 in m) { $0 = m[$2]; delete m[$2] } { print }
+            END { for (k in m) { print "UPX-ERROR: '"$z"': " k " not in '"$v"'" > "/dev/stderr"; exit 1 } }' <<< "${!v}") || exit 1
+        printf -v "$v" '%s\n' "$r"
+    done
+fi
 
 #***********************************************************************
 # decompression tests
