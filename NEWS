@@ -12,6 +12,8 @@ Changes in 5.9.0 (XX XXX XXXX):
   * win64/pe: new option '--misa77' for amd64 and arm64 EXEs and DLLs,
     using misa77 by Shreyas Ghildiyal: decompresses faster than zstd and
     compresses about as well; also tried by --brute and --all-methods
+  * linux/amd64, linux/arm64: '--misa77' for ELF executables and shared
+    libraries, also tried by --brute and --all-methods
   * bug fixes - see https://github.com/upx/upx/milestone/10
 
 ==================================================================

@@ -80,8 +80,8 @@ If you want to modify the stub sources you'll also need
     must not call libgcc helpers; on amd64 the blob build fails if the
     object file has relocations. After changing a blob, rebuild the
     stubs that include it, e.g. {amd64,arm64}-linux.elf-fold.h and
-    {amd64,arm64}-linux.elf-so_fold.h for zstd, and
-    {amd64,arm64}-win64.pe.h for misa77.
+    {amd64,arm64}-linux.elf-so_fold.h for zstd and misa77, and
+    {amd64,arm64}-win64.pe.h for both too.
 
   - vendor/misa77 is the git submodule upx-vendor-misa77: misa77
     (https://github.com/welcome-to-the-sunny-side/misa77, MIT License),
@@ -171,7 +171,7 @@ Testing
     Note that some packed Ubuntu 26.04 arm64 system libraries (libselinux,
     libpcre2-8) crash under qemu with every compression method.
 
-  - ctest does not cover --zstd on arm64. misc/testsuite automates the
+  - ctest does not cover --zstd and --misa77 on arm64. misc/testsuite automates the
     setup above and the tests below on an x86-64 Ubuntu host:
       $ misc/testsuite/qemu_arm64_setup_root.sh WORKDIR  # downloads ~30 MB
       $ misc/testsuite/qemu_arm64_zstd_test.sh build/release/upx WORKDIR
@@ -179,8 +179,8 @@ Testing
     AArch64 target, and qemu-aarch64 (qemu-user); the test script exits
     non-zero if any case fails. The tests, under qemu:
       - files up to 512 KiB (small decoder) and larger ones (fast
-        decoder), with --zstd, --zstd --small and a few levels, plus
-        --nrv2e and --lzma for comparison
+        decoder), with --zstd, --zstd --small and a few levels, the same
+        for --misa77, plus --nrv2e and --lzma for comparison
       - static programs, dynamic PIE programs (e.g. bash, ls) and
         shared libraries loaded by a test program
       - for each: run it and compare output and exit code with the

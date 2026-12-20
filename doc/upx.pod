@@ -167,8 +167,8 @@ B<--zstd>: use Zstandard [linux/amd64, linux/arm64 and win64/pe only;
 decompresses much faster than LZMA, compresses better than NRV; other
 formats warn and use NRV]
 
-B<--misa77>: use misa77 [win64/pe only; decompresses faster than
-Zstandard; other formats warn and use NRV]
+B<--misa77>: use misa77 [linux/amd64, linux/arm64 and win64/pe only;
+decompresses faster than Zstandard; other formats warn and use NRV]
 
 B<--brute>: try all available compression methods & filters [slow]
 
@@ -242,6 +242,8 @@ For linux/amd64, linux/arm64 and win64/pe executables, shared libraries and DLLs
 which compresses better than NRV and decompresses much faster than LZMA.
 For large programs it even starts them faster than NRV.
 See the L/"NOTES FOR LINUX [general]"> and L/"NOTES FOR WIN32/PE"> sections below.
+B<--misa77>, for the same files, usually compresses a little better than
+B<--zstd> and decompresses faster.
 
 =item *
 
@@ -581,6 +583,23 @@ Zstandard compression (linux/amd64 and linux/arm64 only)
 
   Compression levels -1 .. -9 and --best map to the zstd
   levels 1, 3, 5, 7, 9, 12, 15, 18, 19 and 22.
+
+misa77 compression (linux/amd64 and linux/arm64 only)
+
+  For the same files, --misa77 selects misa77, and --brute and
+  --all-methods try it too. On amd64, bash and python3 packed with
+  misa77 were about 3-5% smaller than with zstd and started about 10%
+  faster. The choice of decompressor is as for --zstd: files larger
+  than 512 KiB get a fast one, which adds about 3-6 KiB to the
+  compressed file; smaller files, and files packed with --small, get a
+  compact one.
+
+  The decompressor needs up to 808 KiB of work memory, which it maps
+  while it decompresses and unmaps before the program runs; pages it
+  does not touch take no memory.
+
+  Compression levels -1 .. -6 use misa77 level 11, -7 and -8 level 12,
+  -9 and --best level 13.
 
 
 

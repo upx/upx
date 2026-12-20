@@ -253,6 +253,75 @@ section ZSTD_DEC20
 zstd_fast:  // -O2 UPX_ZSTD_FAST=1, about 21 KiB, about 3.5x faster
 #include "arch/amd64/zstd_d_cf.S"
 
+#define M_MISA77        18
+
+// misa77: C-coded upx_misa77_decompress(src, src_len, dst, &dst_len, wrkmem).
+// MISA77_DAISY goes before ZSTD_DAISY, as ZSTD_DAISY ends the daisy chain
+// (jne not_zstd); its body (MISA77_ELF00 to MISA77_DEC20) goes after the
+// zstd sections. The work memory, UPX_MISA77_WRKMEM_MAX bytes, comes from
+// mmap and is unmapped after the call; it need not be initialized, and the
+// pages the decoder does not touch cost nothing.
+// buildLinuxLoader picks MISA77_ELF10+MISA77_DEC10 (small)
+// or MISA77_ELF20+MISA77_DEC20 (fast).
+#define MISA77_WRKMEM   826912  /* UPX_MISA77_WRKMEM_MAX in c/misa77_d_c.c */
+
+section MISA77_DAISY
+    cmp $M_MISA77,meth; je misa77_go
+
+section MISA77_ELF00
+        jmp not_zstd  // no zstd sections: fall-through ends the daisy chain
+misa77_go:
+//%rsp:
+//  MATCH_53  dst_orig
+//  MATCH_52  src_EOF
+//  MATCH_51  &dstlen  (in: capacity; out: bytes written)
+        push %rdi; push %rsi  // MATCH_71  dst, src
+        xor %edi,%edi  // addr
+        mov $MISA77_WRKMEM,%esi  // len
+        push $3; pop %rdx  // PROT_READ|PROT_WRITE
+        push $0x22; pop %r10  // MAP_PRIVATE|MAP_ANONYMOUS
+        or $~0,%r8  // fd
+        xor %r9d,%r9d  // offset
+        push $9; pop %rax  // __NR_mmap
+        syscall
+        cmp $-4096,%rax; jbe 0f
+        int3; hlt  // no work memory
+0:
+        push %rax; push %rax  // MATCH_72  wrkmem; slot for the return value
+        mov %rax,%r8  // arg5= wrkmem
+        mov 2*8(%rsp),%rdi  // arg1= src
+        mov sz_cpr - sz_binfo(%rdi),%esi  // arg2= src_len
+        mov 3*8(%rsp),%rdx  // arg3= dst
+        mov 6*8(%rsp),%rcx  // arg4= &dstlen
+
+section MISA77_ELF10
+        call misa77_small
+section MISA77_ELF20
+        call misa77_fast
+
+section MISA77_ELF30
+        mov %eax,1*8(%rsp)  // return value
+        pop %rdi  // MATCH_72  wrkmem
+        mov $MISA77_WRKMEM,%esi
+        push $11; pop %rax  // __NR_munmap
+        syscall
+        pop %rax  // MATCH_72  return value
+        pop %rsi; pop %rdi  // MATCH_71
+        test %eax,%eax; jnz 0f  // error: src not advanced, so eof reports bad
+        mov 1*8(%rsp),%rsi  // src= src_EOF: all input consumed
+0:
+        mov 2*8(%rsp),%rcx; mov (%rcx),%ecx  // bytes written
+        add %rcx,%rdi  // dst += bytes written
+        jmp eof_misa77
+
+// freestanding C decoders, see src/stub/src/c/misa77_d_c.c and arch/amd64/Makefile.extra
+section MISA77_DEC10
+misa77_small:  // -Os UPX_MISA77_FAST=0
+#include "arch/amd64/misa77_d_cs.S"
+section MISA77_DEC20
+misa77_fast:  // -O2 UPX_MISA77_FAST=1
+#include "arch/amd64/misa77_d_cf.S"
+
   section EXP_TAIL
 not_zstd:  // last method in the daisy chain
 // Fall through: daisy chain had no matching method
@@ -260,6 +329,7 @@ not_zstd:  // last method in the daisy chain
         or $~0,%eax  // "errno"
         int3; hlt  // no method
 
+eof_misa77:
 eof_zstd:
 eof_lzma:
 eof_n2b:

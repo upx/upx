@@ -271,9 +271,9 @@ set(UPX_CONFIG_DISABLE_BZIP2 ON)   # bzip2 is currently not used; we might need 
 # zstd: --zstd method for amd64/arm64 linux ELF and win64 PE; ON builds without it,
 # like the MSVC "build by hand" CI job (-DWITH_ZSTD=0)
 option(UPX_CONFIG_DISABLE_ZSTD "Do not build with zstd." OFF)
-# misa77: --misa77 method for amd64/arm64 win64 PE. Its compressor in vendor/misa77
-# needs a 64-bit little-endian host, C++20 and gcc or clang; without them UPX is built
-# without misa77.
+# misa77: --misa77 method for amd64/arm64 linux ELF and win64 PE. Its compressor in
+# vendor/misa77 needs a 64-bit little-endian host, C++20 and gcc or clang; without them
+# UPX is built without misa77.
 option(UPX_CONFIG_DISABLE_MISA77 "Do not build with misa77." OFF)
 if(NOT UPX_CONFIG_DISABLE_MISA77)
     if(DEFINED CMAKE_CXX_BYTE_ORDER) # CMake >= 3.20

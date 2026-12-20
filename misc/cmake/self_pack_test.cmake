@@ -152,8 +152,8 @@ if(UPX_TEST_ZSTD)
 endif()
 
 #
-# misa77 tests (see UPX_TEST_MISA77 in CMakeLists.txt); only win64/pe has
-# misa77, other formats warn and use NRV
+# misa77 tests (see UPX_TEST_MISA77 in CMakeLists.txt); amd64/arm64-linux.elf
+# and win64/pe have misa77, other formats warn and use NRV
 #
 
 if(UPX_TEST_MISA77)

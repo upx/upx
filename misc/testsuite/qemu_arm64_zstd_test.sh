@@ -4,9 +4,9 @@ set -e; set -o pipefail
 argv0=$0; argv0abs=$(readlink -fn "$argv0"); argv0dir=$(dirname "$argv0abs")
 
 #
-# Test packing of arm64-linux.elf files (--zstd and, for comparison,
-# --nrv2e and --lzma) under qemu-aarch64 on an x86-64 host:
-#   - static programs of 100 KB (small zstd decoder) and 3 MB (fast decoder)
+# Test packing of arm64-linux.elf files (--zstd, --misa77 and, for
+# comparison, --nrv2e and --lzma) under qemu-aarch64 on an x86-64 host:
+#   - static programs of 100 KB (small zstd/misa77 decoder) and 3 MB (fast)
 #   - dynamic PIE programs from the arm64 root: bash, ls
 #   - shared libraries of 100 KB and 3 MB loaded by a test program
 # Each packed file must run with the same output and exit code as the
@@ -23,7 +23,8 @@ root=$w/root
 [[ -x "$root/usr/bin/bash" && -d "$w/xbin" ]] || { echo "run qemu_arm64_setup_root.sh $2 first" >&2; exit 1; }
 t=$w/test; rm -rf "$t"; mkdir -p "$t/build"
 
-methods=("--zstd" "--zstd --small" "--zstd -1" "--zstd -9" "--zstd --best" "--nrv2e" "--lzma")
+methods=("--zstd" "--zstd --small" "--zstd -1" "--zstd -9" "--zstd --best"
+         "--misa77" "--misa77 --small" "--misa77 -9" "--nrv2e" "--lzma")
 pass=0; fail=0
 ok()  { printf "ok    %-26s %-15s %9d -> %9d\n" "$1" "$2" "$3" "$4"; pass=$((pass+1)); }
 bad() { echo "FAIL  $*"; fail=$((fail+1)); }

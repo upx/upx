@@ -156,8 +156,12 @@ void ElfLinker::init(unsigned arch, const void *pdata_v, int plen, unsigned pxtr
     }
     input[inputlen] = 0; // NUL terminate
 
+    // The input has every optional section of the stub (e.g. the zstd and
+    // misa77 decoders of amd64/arm64-linux.elf) plus its symbol and
+    // relocation tables, so it may be larger than the loader that is built
+    // from it; getLoader() checks the LE16 limit of l_info.l_lsize.
     output_capacity = (inputlen ? (inputlen + pxtra) : 0x4000);
-    assert(output_capacity < (1 << 16)); // LE16 l_info.l_size
+    assert(output_capacity < (1 << 20));
     output = New(byte, output_capacity);
     outputlen = 0;
     NO_printf("\nElfLinker::init %d @%p\n", output_capacity, output);
@@ -467,6 +471,8 @@ int ElfLinker::getSectionSize(const char *sname) const {
 }
 
 byte *ElfLinker::getLoader(int *llen) const {
+    if (outputlen >= (1 << 16)) // LE16 l_info.l_lsize
+        throwInternalError("loader too large");
     if (llen)
         *llen = outputlen;
     return output;

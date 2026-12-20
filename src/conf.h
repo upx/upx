@@ -646,7 +646,7 @@ using upx::tribool;
 #define M_DEFLATE     15 // NOT YET USED
 #define M_ZSTD        16 // amd64/arm64-linux.elf and amd64/arm64-win64.pe only
 #define M_BZIP2       17 // NOT YET USED
-#define M_MISA77      18 // amd64/arm64-win64.pe only
+#define M_MISA77      18 // amd64/arm64-linux.elf and amd64/arm64-win64.pe only
 // compression methods internal usage
 #define M_ALL         (-1)
 #define M_END         (-2)

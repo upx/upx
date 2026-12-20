@@ -128,6 +128,12 @@ fo="--force-overwrite"
 "${run_upx[@]}" -1 --lzma        "${upx_self_exe}" ${fo} -o upx-packed-lzma${exe}
 "${run_upx[@]}" -3 --zstd        "${upx_self_exe}" ${fo} -o upx-packed-zstd${exe}
 packed_zstd=(upx-packed-zstd${exe})
+# misa77 is optional (it needs a 64-bit little-endian host and C++20)
+packed_misa77=()
+if "${run_upx[@]}" --version | grep -E '^misa77 ' >/dev/null; then
+    "${run_upx[@]}" -3 --misa77 "${upx_self_exe}" ${fo} -o upx-packed-misa77${exe}
+    packed_misa77=(upx-packed-misa77${exe})
+fi
 
 packed_exact=()
 if "${run_upx[@]}" --fileinfo "${upx_self_exe}" | grep -E '\[[^]]*-win(32|64)\.pe,' >/dev/null; then
@@ -135,9 +141,9 @@ if "${run_upx[@]}" --fileinfo "${upx_self_exe}" | grep -E '\[[^]]*-win(32|64)\.p
     packed_exact=(upx-packed-exact${exe})
 fi
 
-"${run_upx[@]}" -l         upx-packed${exe} upx-packed-fa${exe} upx-packed-fn${exe} upx-packed-fr${exe} upx-packed-nrv2b${exe} upx-packed-nrv2d${exe} upx-packed-nrv2e${exe} upx-packed-lzma${exe} "${packed_zstd[@]}" "${packed_exact[@]}"
-"${run_upx[@]}" --fileinfo upx-packed${exe} upx-packed-fa${exe} upx-packed-fn${exe} upx-packed-fr${exe} upx-packed-nrv2b${exe} upx-packed-nrv2d${exe} upx-packed-nrv2e${exe} upx-packed-lzma${exe} "${packed_zstd[@]}" "${packed_exact[@]}"
-"${run_upx[@]}" -t         upx-packed${exe} upx-packed-fa${exe} upx-packed-fn${exe} upx-packed-fr${exe} upx-packed-nrv2b${exe} upx-packed-nrv2d${exe} upx-packed-nrv2e${exe} upx-packed-lzma${exe} "${packed_zstd[@]}" "${packed_exact[@]}"
+"${run_upx[@]}" -l         upx-packed${exe} upx-packed-fa${exe} upx-packed-fn${exe} upx-packed-fr${exe} upx-packed-nrv2b${exe} upx-packed-nrv2d${exe} upx-packed-nrv2e${exe} upx-packed-lzma${exe} "${packed_zstd[@]}" "${packed_misa77[@]}" "${packed_exact[@]}"
+"${run_upx[@]}" --fileinfo upx-packed${exe} upx-packed-fa${exe} upx-packed-fn${exe} upx-packed-fr${exe} upx-packed-nrv2b${exe} upx-packed-nrv2d${exe} upx-packed-nrv2e${exe} upx-packed-lzma${exe} "${packed_zstd[@]}" "${packed_misa77[@]}" "${packed_exact[@]}"
+"${run_upx[@]}" -t         upx-packed${exe} upx-packed-fa${exe} upx-packed-fn${exe} upx-packed-fr${exe} upx-packed-nrv2b${exe} upx-packed-nrv2d${exe} upx-packed-nrv2e${exe} upx-packed-lzma${exe} "${packed_zstd[@]}" "${packed_misa77[@]}" "${packed_exact[@]}"
 
 "${run_upx[@]}" -d upx-packed${exe}       ${fo} -o upx-unpacked${exe}
 "${run_upx[@]}" -d upx-packed-fa${exe}    ${fo} -o upx-unpacked-fa${exe}
@@ -149,6 +155,9 @@ fi
 "${run_upx[@]}" -d upx-packed-lzma${exe}  ${fo} -o upx-unpacked-lzma${exe}
 if (( ${#packed_zstd[@]} )); then
     "${run_upx[@]}" -d "${packed_zstd[0]}" ${fo} -o upx-unpacked-zstd${exe}
+fi
+if (( ${#packed_misa77[@]} )); then
+    "${run_upx[@]}" -d "${packed_misa77[0]}" ${fo} -o upx-unpacked-misa77${exe}
 fi
 if (( ${#packed_exact[@]} )); then
     "${run_upx[@]}" -d "${packed_exact[0]}" ${fo} -o upx-unpacked-exact${exe}
@@ -165,6 +174,9 @@ cmp -s upx-unpacked${exe} upx-unpacked-nrv2e${exe}
 cmp -s upx-unpacked${exe} upx-unpacked-lzma${exe}
 if (( ${#packed_zstd[@]} )); then
     cmp -s upx-unpacked${exe} upx-unpacked-zstd${exe}
+fi
+if (( ${#packed_misa77[@]} )); then
+    cmp -s upx-unpacked${exe} upx-unpacked-misa77${exe}
 fi
 
 if [[ $UPX_CONFIG_DISABLE_RUN_UNPACKED_TEST != ON ]]; then
@@ -183,6 +195,9 @@ if [[ $UPX_CONFIG_DISABLE_RUN_PACKED_TEST != ON ]]; then
     if (( ${#packed_zstd[@]} )); then
         "${emu[@]}" ./"${packed_zstd[0]}" --version-short
     fi
+    if (( ${#packed_misa77[@]} )); then
+        "${emu[@]}" ./"${packed_misa77[0]}" --version-short
+    fi
     if (( ${#packed_exact[@]} )); then
         "${emu[@]}" ./"${packed_exact[0]}" --version-short
     fi
@@ -191,6 +206,9 @@ fi
 if [[ $UPX_CONFIG_DISABLE_EXHAUSTIVE_TESTS != ON ]]; then
     set +x
     methods=(nrv2b nrv2d nrv2e lzma zstd)
+    if (( ${#packed_misa77[@]} )); then
+        methods+=(misa77)
+    fi
     for method in "${methods[@]}"; do
         for level in 1 2 3 4 5 6 7; do
             for small in normal small; do

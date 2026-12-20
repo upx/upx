@@ -440,8 +440,11 @@ off_t PackLinuxElf::pack3(OutputFile *fo, Filter &ft) // return length of output
     // end debugging aid
 
     super::pack3(fo, ft);  // append the decompressor
-    set_te16(&linfo.l_lsize, up4(  // MATCH03: up4
-    get_te16(&linfo.l_lsize) + len - sz_pack2a));
+    unsigned const l_lsize = up4(  // MATCH03: up4
+        get_te16(&linfo.l_lsize) + len - sz_pack2a);
+    if (l_lsize >= (1u << 16))  // LE16 l_info.l_lsize
+        throwInternalError("loader too large");
+    set_te16(&linfo.l_lsize, l_lsize);
     total_out = fpad4(fo, total_out);  // MATCH03
     return total_out;
 }
@@ -1278,10 +1281,20 @@ PackLinuxElf::zstd_loader_sections() const
                  : "ZSTD_DAISY,ZSTD_ELF00,ZSTD_ELF20,ZSTD_ELF30,ZSTD_DEC20";
 }
 
+// Stub sections for M_MISA77 after MISA77_DAISY, see
+// src/stub/src/{amd64,arm64}-expand.S: the same choice of decoder as for zstd.
+char const *
+PackLinuxElf::misa77_loader_sections() const
+{
+    return zstd_small_decoder()
+        ? "MISA77_ELF00,MISA77_ELF10,MISA77_ELF30,MISA77_DEC10"
+        : "MISA77_ELF00,MISA77_ELF20,MISA77_ELF30,MISA77_DEC20";
+}
+
 int const *
 PackLinuxElf64amd::getCompressionMethods(int method, int level) const
 {
-    return Packer::getDefaultCompressionMethods_le32_zstd(method, level);
+    return Packer::getDefaultCompressionMethods_le32_zstd_misa77(method, level);
 }
 
 int const *
@@ -1296,7 +1309,7 @@ PackLinuxElf64amd::getFilters() const
 int const *
 PackLinuxElf64arm::getCompressionMethods(int method, int level) const
 {
-    return Packer::getDefaultCompressionMethods_le32_zstd(method, level);
+    return Packer::getDefaultCompressionMethods_le32_zstd_misa77(method, level);
 }
 
 int const *
@@ -1816,7 +1829,7 @@ PackLinuxElf64::buildLinuxLoader(
 //   EXP_TAIL  FIXME: unfilter
 //   SO_TAIL
 //   SO_MAIN  C-language supervision based on PT_LOADs
-        char sec[256]; memset(sec, 0, sizeof(sec));  // debug convenience
+        char sec[512]; memset(sec, 0, sizeof(sec));  // debug convenience
         int len = 0;
         unsigned m_decompr = methods_used | (1u << (0xFF & ph_forced_method(ph.method)));
         len += snprintf(sec, sizeof(sec), "%s", "SO_HEAD,ptr_NEXT,EXP_HEAD");
@@ -1835,8 +1848,15 @@ PackLinuxElf64::buildLinuxLoader(
             len += snprintf(&sec[len], sizeof(sec) - len, ",%s",
                 "LZMA_DAISY,LZMA_ELF00,LZMA_DEC20,LZMA_DEC30");
         }
+        if (((1u<<M_MISA77)) & m_decompr) {  // only amd64 and arm64 offer M_MISA77
+            // before ZSTD_DAISY, which ends the daisy chain
+            len += snprintf(&sec[len], sizeof(sec) - len, ",%s", "MISA77_DAISY");
+        }
         if (((1u<<M_ZSTD)) & m_decompr) {  // only amd64 and arm64 offer M_ZSTD
             len += snprintf(&sec[len], sizeof(sec) - len, ",%s", zstd_loader_sections());
+        }
+        if (((1u<<M_MISA77)) & m_decompr) {
+            len += snprintf(&sec[len], sizeof(sec) - len, ",%s", misa77_loader_sections());
         }
         len += snprintf(&sec[len], sizeof(sec) - len, ",%s", "EXP_TAIL");
         // End of daisy-chain fall-through.
@@ -1847,7 +1867,8 @@ PackLinuxElf64::buildLinuxLoader(
             len += snprintf(&sec[len], sizeof(sec) - len, ",%s", "STRCON");
         }
         len += snprintf(&sec[len], sizeof(sec) - len, ",%s", "SO_TAIL,SO_MAIN");
-        (void)len;  // Pacify the anal-retentive static analyzer which hates a good idiom.
+        if (len >= (int)sizeof(sec))
+            throwInternalError("loader sections");
         NO_printf("\n%s\n", sec);
         addLoader(sec, nullptr);
         relocateLoader();
@@ -1865,7 +1886,7 @@ PackLinuxElf64::buildLinuxLoader(
          ||  this->e_machine==Elf64_Ehdr::EM_RISCV
          ) { // main program with ELF2 de-compressor (folded portion)
         initLoader(this->e_machine, fold, szfold);
-        char sec[256]; memset(sec, 0, sizeof(sec));  // debug convenience
+        char sec[512]; memset(sec, 0, sizeof(sec));  // debug convenience
         int len = 0;
         unsigned m_decompr = methods_used | (1u << (0xFF & ph_forced_method(ph.method)));
         len += snprintf(sec, sizeof(sec), "%s", ".text,EXP_HEAD");
@@ -1882,8 +1903,15 @@ PackLinuxElf64::buildLinuxLoader(
             len += snprintf(&sec[len], sizeof(sec) - len, ",%s",
                 "LZMA_DAISY,LZMA_ELF00,LZMA_DEC20,LZMA_DEC30");
         }
+        if (((1u<<M_MISA77)) & m_decompr) {  // only amd64 and arm64 offer M_MISA77
+            // before ZSTD_DAISY, which ends the daisy chain
+            len += snprintf(&sec[len], sizeof(sec) - len, ",%s", "MISA77_DAISY");
+        }
         if (((1u<<M_ZSTD)) & m_decompr) {  // only amd64 and arm64 offer M_ZSTD
             len += snprintf(&sec[len], sizeof(sec) - len, ",%s", zstd_loader_sections());
+        }
+        if (((1u<<M_MISA77)) & m_decompr) {
+            len += snprintf(&sec[len], sizeof(sec) - len, ",%s", misa77_loader_sections());
         }
         len += snprintf(&sec[len], sizeof(sec) - len, ",%s", "EXP_TAIL");
         // EXP_TAIL ends at the upx_mmap_and_fd label, which main2.c calls when
@@ -1899,7 +1927,8 @@ PackLinuxElf64::buildLinuxLoader(
         if (hasLoaderSection("STRCON")) {
             len += snprintf(&sec[len], sizeof(sec) - len, ",%s", "STRCON");
         }
-        (void)len;
+        if (len >= (int)sizeof(sec))
+            throwInternalError("loader sections");
         NO_printf("\n\nbuildLinuxLoader64 (main fold ELF2): %s\n", sec);
         addLoader(sec, nullptr);
         relocateLoader();
@@ -7989,7 +8018,7 @@ void PackLinuxElf64::unpack(OutputFile *fo)
         ) {
             unsigned b_method = ibuf[0];
             unsigned b_extra  = ibuf[3];
-            if (M_ZSTD >= b_method && 0 == b_extra) {
+            if (M_MISA77 >= b_method && 0 == b_extra) {
                 unsigned where = fi->seek( -(upx_off_t)(ph.c_len + szb_info), SEEK_CUR);
                 szb_info = 12;
                 fi->readx(&bhdr, szb_info);
