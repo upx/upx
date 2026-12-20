@@ -12,7 +12,7 @@ argv0=$0; argv0abs=$(readlink -fn "$argv0"); argv0dir=$(dirname "$argv0abs")
 # Each packed file must run with the same output and exit code as the
 # original, pass "upx -t", and unpack byte-identical with "upx -d".
 #
-# usage: qemu_arm64_zstd_test.sh UPX_EXE WORKDIR
+# usage: qemu_arm64_test.sh UPX_EXE WORKDIR
 #   WORKDIR as set up by qemu_arm64_setup_root.sh
 # requires: clang (with the AArch64 target), qemu-aarch64, python3
 #

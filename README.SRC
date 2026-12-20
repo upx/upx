@@ -174,7 +174,7 @@ Testing
   - ctest does not cover --zstd and --misa77 on arm64. misc/testsuite automates the
     setup above and the tests below on an x86-64 Ubuntu host:
       $ misc/testsuite/qemu_arm64_setup_root.sh WORKDIR  # downloads ~30 MB
-      $ misc/testsuite/qemu_arm64_zstd_test.sh build/release/upx WORKDIR
+      $ misc/testsuite/qemu_arm64_test.sh build/release/upx WORKDIR
     They need curl, sha256sum, dpkg-deb, apt-get, python3, clang with the
     AArch64 target, and qemu-aarch64 (qemu-user); the test script exits
     non-zero if any case fails. The tests, under qemu:

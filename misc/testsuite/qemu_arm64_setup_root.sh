@@ -17,7 +17,7 @@ argv0=$0; argv0abs=$(readlink -fn "$argv0"); argv0dir=$(dirname "$argv0abs")
 #
 # requires: curl, sha256sum, dpkg-deb, apt-get, python3
 # Downloads about 35 packages (30 MB); every .deb is checked against the
-# SHA256 in the index. Then run qemu_arm64_zstd_test.sh.
+# SHA256 in the index. Then run qemu_arm64_test.sh.
 #
 
 [[ $# == 1 ]] || { echo "usage: $argv0 WORKDIR" >&2; exit 1; }

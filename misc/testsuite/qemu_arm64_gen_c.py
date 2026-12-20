@@ -8,7 +8,7 @@
 #       "OK" and exits 7 when given one argument, exits 1 on a bad table.
 # lib:  shared library source with "int NAME_check(void)", which returns 1
 #       if the table is intact and the constructor has run.
-# Used by qemu_arm64_zstd_test.sh.
+# Used by qemu_arm64_test.sh.
 #
 
 import random
