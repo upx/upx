@@ -258,12 +258,12 @@ zstd_fast:  // -O2 UPX_ZSTD_FAST=1, about 21 KiB, about 3.5x faster
 // misa77: C-coded upx_misa77_decompress(src, src_len, dst, &dst_len, wrkmem).
 // MISA77_DAISY goes before ZSTD_DAISY, as ZSTD_DAISY ends the daisy chain
 // (jne not_zstd); its body (MISA77_ELF00 to MISA77_DEC20) goes after the
-// zstd sections. The work memory, UPX_MISA77_WRKMEM_MAX bytes, comes from
-// mmap and is unmapped after the call; it need not be initialized, and the
-// pages the decoder does not touch cost nothing.
+// zstd sections. The work memory comes from mmap and is unmapped after the
+// call; it need not be initialized. Its size is UPX_MISA77_WRKMEM_SIZE() in
+// c/misa77_d_c.c of the capacity of dst: the decoder rejects a stream that
+// is larger than that capacity, so this is enough also for corrupt input.
 // buildLinuxLoader picks MISA77_ELF10+MISA77_DEC10 (small)
 // or MISA77_ELF20+MISA77_DEC20 (fast).
-#define MISA77_WRKMEM   826912  /* UPX_MISA77_WRKMEM_MAX in c/misa77_d_c.c */
 
 section MISA77_DAISY
     cmp $M_MISA77,meth; je misa77_go
@@ -276,8 +276,11 @@ misa77_go:
 //  MATCH_52  src_EOF
 //  MATCH_51  &dstlen  (in: capacity; out: bytes written)
         push %rdi; push %rsi  // MATCH_71  dst, src
+        mov 4*8(%rsp),%rax; mov (%rax),%eax  // capacity of dst
+        mov $0x40000,%ecx; cmp %ecx,%eax; cmova %ecx,%eax  // at most one block
+        imul $25,%eax,%esi; shr $3,%esi
+        add $7712,%esi  // len= UPX_MISA77_WRKMEM_SIZE(capacity)
         xor %edi,%edi  // addr
-        mov $MISA77_WRKMEM,%esi  // len
         push $3; pop %rdx  // PROT_READ|PROT_WRITE
         push $0x22; pop %r10  // MAP_PRIVATE|MAP_ANONYMOUS
         or $~0,%r8  // fd
@@ -287,7 +290,7 @@ misa77_go:
         cmp $-4096,%rax; jbe 0f
         int3; hlt  // no work memory
 0:
-        push %rax; push %rax  // MATCH_72  wrkmem; slot for the return value
+        push %rsi; push %rax  // MATCH_72  len, wrkmem (syscall keeps %rsi)
         mov %rax,%r8  // arg5= wrkmem
         mov 2*8(%rsp),%rdi  // arg1= src
         mov sz_cpr - sz_binfo(%rdi),%esi  // arg2= src_len
@@ -300,12 +303,11 @@ section MISA77_ELF20
         call misa77_fast
 
 section MISA77_ELF30
-        mov %eax,1*8(%rsp)  // return value
-        pop %rdi  // MATCH_72  wrkmem
-        mov $MISA77_WRKMEM,%esi
+        pop %rdi; pop %rsi  // MATCH_72  wrkmem, len
+        push %rax  // MATCH_73  return value
         push $11; pop %rax  // __NR_munmap
         syscall
-        pop %rax  // MATCH_72  return value
+        pop %rax  // MATCH_73  return value
         pop %rsi; pop %rdi  // MATCH_71
         test %eax,%eax; jnz 0f  // error: src not advanced, so eof reports bad
         mov 1*8(%rsp),%rsi  // src= src_EOF: all input consumed

@@ -497,9 +497,10 @@ than 512 KiB get a fast one, which adds about 3-6 KiB to the
 compressed file; smaller files, and files packed with --small, get a
 compact one.
 
-The decompressor needs up to 808 KiB of work memory, which it maps
-while it decompresses and unmaps before the program runs; pages it
-does not touch take no memory.
+The decompressor needs work memory of about 3 times the size of a
+block of the program, up to 808 KiB for blocks of 256 KiB and more,
+which it maps while it decompresses each block and unmaps before the
+program runs.
 
 Compression levels -1 .. -6 use misa77 level 11, -7 and -8 level 12,
 -9 and --best level 13.</code></pre>
