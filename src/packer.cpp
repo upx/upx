@@ -366,8 +366,8 @@ void Packer::verifyOverlappingDecompression(byte *o_ptr, unsigned o_size, Filter
 //   - you can enforce an upper_limit (so that we can fail early)
 **************************************************************************/
 
-unsigned Packer::findOverlapOverhead(const byte *buf, const byte *tbuf, unsigned range,
-                                     unsigned upper_limit) const {
+unsigned Packer::findOverlapOverhead(const byte *buf, const byte *tbuf, const unsigned range,
+                                     const unsigned upper_limit) const {
     assert((int) range >= 0);
 
     // prepare to deal with very pessimistic values
@@ -385,7 +385,10 @@ unsigned Packer::findOverlapOverhead(const byte *buf, const byte *tbuf, unsigned
         assert(m < overhead || overhead == 0);
         nr++;
         const bool success = testOverlappingDecompression(buf, tbuf, m);
-        NO_printf("testOverlapOverhead(%d): %d %d: %d -> %d\n", nr, low, high, m, (int) success);
+        if (opt->debug.debug_level >= 2) {
+            fprintf(stderr, "\ntestOverlapOverhead(%2u): %u %u: %u -> %d (%u %u)\n", nr, low, high,
+                    m, (int) success, range, upper_limit);
+        }
         if (success) {
             overhead = m;
             // Succeed early if m lies in [low .. low+range-1], i.e. if
@@ -401,7 +404,9 @@ unsigned Packer::findOverlapOverhead(const byte *buf, const byte *tbuf, unsigned
         m = (low & high) + ((low ^ high) >> 1); // avoid overflow
     }
 
-    // printf("findOverlapOverhead: %d (%d tries)\n", overhead, nr);
+    if (opt->debug.debug_level >= 2) {
+        fprintf(stderr, "\nfindOverlapOverhead: %d (%d tries)\n", overhead, nr);
+    }
     if (overhead == 0)
         throwInternalError("this is an oo bug");
 
