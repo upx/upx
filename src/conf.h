@@ -751,7 +751,9 @@ struct zlib_compress_config_t final {
 };
 
 struct zstd_compress_config_t final {
-    unsigned dummy;
+    // if > 0: the output must pass upx_zstd_test_overlap() with this margin
+    // (see PackUnix::packExtent); else smaller zstd blocks are tried
+    unsigned overlap_overhead;
 
     void reset() noexcept;
 };

@@ -1176,7 +1176,15 @@ void Packer::compressWithFilters(byte *i_ptr,
                             best_ph.overlap_overhead);
                 }
                 bool update = false;
-                if (ph.c_len + lsize + hdr_c_len < best_ph.c_len + best_ph_lsize + best_hdr_c_len)
+                if (inhibit_compression_check && best_ph_lsize == 0) {
+                    // Against the initial "stored" best: with the compression check
+                    // inhibited (e.g. one extent of several) the loader is part of
+                    // the output anyway, so do not count it. Else a large loader
+                    // (zstd) kept a well-compressible block uncompressed.
+                    if (ph.c_len + hdr_c_len < best_ph.c_len)
+                        update = true;
+                } else if (ph.c_len + lsize + hdr_c_len <
+                           best_ph.c_len + best_ph_lsize + best_hdr_c_len)
                     update = true;
                 else if (ph.c_len + lsize + hdr_c_len ==
                          best_ph.c_len + best_ph_lsize + best_hdr_c_len) {

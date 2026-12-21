@@ -341,6 +341,12 @@ void PackUnix::packExtent(
     bool inhibit_compression_check
 )
 {
+    // zstd: produce output that decompresses in place with OVERHEAD,
+    // see the test below
+    upx_compress_config_t cconf;
+    cconf.reset();
+    if (!inhibit_compression_check)
+        cconf.conf_zstd.overlap_overhead = OVERHEAD;
     MemBuffer hdr_ibuf;
     if (hdr_u_len) {
         hdr_ibuf.alloc(hdr_u_len);
@@ -379,11 +385,11 @@ void PackUnix::packExtent(
             ft->id = 0;
             ft->cto = 0;
 
-            compressWithFilters(ft, OVERHEAD, NULL_cconf, filter_strategy,
+            compressWithFilters(ft, OVERHEAD, &cconf, filter_strategy,
                                 0, 0, 0, hdr_ibuf, hdr_u_len, inhibit_compression_check);
         }
         else {
-            (void) compress(ibuf, ph.u_len, obuf);    // ignore return value
+            (void) compress(ibuf, ph.u_len, obuf, &cconf);    // ignore return value
         }
 
         if (ph.c_len < ph.u_len) {

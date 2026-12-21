@@ -85,29 +85,11 @@ static int convert_errno_from_zstd(size_t zr) {
 // TODO later: use advanced compression API for compression finetuning
 **************************************************************************/
 
-int upx_zstd_compress(const upx_bytep src, unsigned src_len, upx_bytep dst, unsigned *dst_len,
-                      upx_callback_t *cb_parm, int method, int level,
-                      const upx_compress_config_t *cconf_parm, upx_compress_result_t *cresult) {
-    assert(method == M_ZSTD);
-    assert(level > 0);
-    assert(cresult != nullptr);
-    UNUSED(cb_parm);
+// max_block_size 0 is zstd's default (128 KiB)
+static int zstd_compress_once(const upx_bytep src, unsigned src_len, upx_bytep dst,
+                              unsigned *dst_len, int zstd_level, unsigned max_block_size) {
     int r = UPX_E_ERROR;
     size_t zr;
-    const zstd_compress_config_t *const lcconf = cconf_parm ? &cconf_parm->conf_zstd : nullptr;
-    zstd_compress_result_t *const res = &cresult->result_zstd;
-    res->reset();
-
-    // map UPX level 1..10 to zstd level; packing is done once, so lean strong
-    static const int zstd_levels[10] = {1, 3, 5, 7, 9, 12, 15, 18, 19, 22};
-    assert(level >= 1 && level <= 10);
-    level = zstd_levels[level - 1];
-
-    // cconf overrides
-    if (lcconf) {
-        UNUSED(lcconf);
-    }
-
     // Same output on every host: by default (ZSTD_ps_auto) zstd decides
     // whether to use its row-based match finder depending on SSE2 or NEON
     // being available, so e.g. an i586 build compressed differently, and
@@ -116,9 +98,11 @@ int upx_zstd_compress(const upx_bytep src, unsigned src_len, upx_bytep dst, unsi
     ZSTD_CCtx *const cctx = ZSTD_createCCtx();
     if (cctx == nullptr)
         return UPX_E_OUT_OF_MEMORY;
-    zr = ZSTD_CCtx_setParameter(cctx, ZSTD_c_compressionLevel, level);
+    zr = ZSTD_CCtx_setParameter(cctx, ZSTD_c_compressionLevel, zstd_level);
     if (!ZSTD_isError(zr))
         zr = ZSTD_CCtx_setParameter(cctx, ZSTD_c_useRowMatchFinder, ZSTD_ps_enable);
+    if (!ZSTD_isError(zr) && max_block_size > 0)
+        zr = ZSTD_CCtx_setParameter(cctx, ZSTD_c_maxBlockSize, (int) max_block_size);
     if (!ZSTD_isError(zr))
         zr = ZSTD_compress2(cctx, dst, *dst_len, src, src_len);
     ZSTD_freeCCtx(cctx);
@@ -132,6 +116,59 @@ int upx_zstd_compress(const upx_bytep src, unsigned src_len, upx_bytep dst, unsi
         r = UPX_E_OK;
     }
 
+    return r;
+}
+
+// the in-place check of ph_testOverlappingDecompression(), against src
+static bool zstd_overlap_ok(const upx_bytep src, unsigned src_len, const upx_bytep dst,
+                            unsigned dst_len, unsigned overlap_overhead,
+                            const upx_compress_result_t *cresult) {
+    if (dst_len >= src_len)
+        return false;
+    const unsigned src_off = src_len + overlap_overhead - dst_len;
+    MemBuffer b(src_off + dst_len);
+    memcpy(b + src_off, dst, dst_len);
+    unsigned new_len = src_len;
+    int r = upx_zstd_test_overlap(raw_bytes(b, src_off + dst_len), src, src_off, dst_len, &new_len,
+                                  M_ZSTD, cresult);
+    return r == UPX_E_OK && new_len == src_len;
+}
+
+int upx_zstd_compress(const upx_bytep src, unsigned src_len, upx_bytep dst, unsigned *dst_len,
+                      upx_callback_t *cb_parm, int method, int level,
+                      const upx_compress_config_t *cconf_parm, upx_compress_result_t *cresult) {
+    assert(method == M_ZSTD);
+    assert(level > 0);
+    assert(cresult != nullptr);
+    UNUSED(cb_parm);
+    const zstd_compress_config_t *const lcconf = cconf_parm ? &cconf_parm->conf_zstd : nullptr;
+    zstd_compress_result_t *const res = &cresult->result_zstd;
+    res->reset();
+
+    // map UPX level 1..10 to zstd level; packing is done once, so lean strong
+    static const int zstd_levels[10] = {1, 3, 5, 7, 9, 12, 15, 18, 19, 22};
+    assert(level >= 1 && level <= 10);
+    const int zstd_level = zstd_levels[level - 1];
+
+    const unsigned dst_capacity = *dst_len;
+    int r = zstd_compress_once(src, src_len, dst, dst_len, zstd_level, 0);
+    if (r != UPX_E_OK || lcconf == nullptr || lcconf->overlap_overhead == 0)
+        return r;
+    if (zstd_overlap_ok(src, src_len, dst, *dst_len, lcconf->overlap_overhead, cresult))
+        return r;
+    // In-place decompression may need up to a whole zstd block (128 KiB) more
+    // than the compressed size, far beyond the margin of an ELF extent
+    // (PackUnix::OVERHEAD), so well-compressible blocks used to be stored
+    // uncompressed. Smaller zstd blocks need a smaller margin: use the largest
+    // one that fits. If none fits, the caller still stores the block.
+    for (unsigned bs = 64 * 1024; bs >= ZSTD_BLOCKSIZE_MAX_MIN; bs >>= 1) {
+        *dst_len = dst_capacity;
+        r = zstd_compress_once(src, src_len, dst, dst_len, zstd_level, bs);
+        if (r != UPX_E_OK)
+            return r;
+        if (zstd_overlap_ok(src, src_len, dst, *dst_len, lcconf->overlap_overhead, cresult))
+            break;
+    }
     return r;
 }
 
