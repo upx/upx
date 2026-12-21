@@ -145,11 +145,13 @@ int upx_misa77_test_overlap(const upx_bytep buf, const upx_bytep tbuf, const uns
                             const upx_compress_result_t *cresult) {
     assert(method == M_MISA77);
 
+#if 1
     // the overlap overhead must be at least the in-place margin of the decoder;
     // upx_test_overlap() asserts src_len < *dst_len and overhead > 0
     const unsigned overlap_overhead = src_off + src_len - *dst_len;
     if (overlap_overhead < UPX_MISA77_INPLACE_MARGIN(*dst_len))
         return UPX_E_ERROR;
+#endif
 
     const unsigned saved_dst_len = *dst_len;
     MemBuffer b(src_off + src_len);
