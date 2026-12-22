@@ -82,7 +82,7 @@ static int convert_errno_from_zstd(size_t zr) {
 }
 
 /*************************************************************************
-// TODO later: use advanced compression API for compression finetuning
+//
 **************************************************************************/
 
 // max_block_size 0 is zstd's default (128 KiB)

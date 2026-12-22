@@ -93,7 +93,8 @@ jobs:
           cd ~/.local/bin
           curl -sS -L -O '${{ matrix.url }}'
           ls -ldF ./llvm-mingw*.zip
-          unzip -q ./llvm-mingw*.zip
+          #unzip -q ./llvm-mingw*.zip
+          C:/Windows/System32/tar.exe -xf ./llvm-mingw*.zip
           rm ./llvm-mingw*.zip
           # update PATH
           cd ./llvm-mingw*/bin
