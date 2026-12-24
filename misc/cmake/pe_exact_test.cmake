@@ -51,6 +51,24 @@ if(UPX_TEST_MISA77)
     # Check that --misa77 did not fall back to NRV.
     set_tests_properties(upx-pe-exact-fileinfo-dll-misa77 PROPERTIES
                          PASS_REGULAR_EXPRESSION ", method 18,")
+    if(NOT UPX_CONFIG_DISABLE_RUN_PACKED_TEST)
+        include(CheckCSourceCompiles)
+        check_c_source_compiles("
+#if !defined(__aarch64__) && !defined(_M_ARM64)
+#error not ARM64
+#endif
+int main(void) { return 0; }" UPX_TEST_PE_ARM64)
+        if(UPX_TEST_PE_ARM64)
+            set(good "${wd}/upx-test-pe-dll-misa77-packed.dll")
+            set(bad "${wd}/upx-test-pe-dll-misa77-failure.dll")
+            upx_add_test(upx-pe-dll-misa77-failure-prepare upx-test-pe-exact-fixture
+                         "${good}" "${bad}" misa77-failure)
+            upx_test_depends(upx-pe-dll-misa77-failure-prepare upx-pe-exact-pack-dll-misa77)
+            upx_add_test(upx-pe-dll-misa77-failure-run upx-test-pe-exact-dll-loader
+                         "${good}" reject-first "${bad}")
+            upx_test_depends(upx-pe-dll-misa77-failure-run upx-pe-dll-misa77-failure-prepare)
+        endif()
+    endif()
 endif()
 
 foreach(name IN ITEMS gap empty zero-gap unordered overlay cet)

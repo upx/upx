@@ -10,7 +10,10 @@ static DWORD WINAPI check_thread_tls(LPVOID argument) {
 }
 
 int main(int argc, char **argv) {
-    if (argc != 2 && argc != 3)
+    if (argc == 4 && strcmp(argv[2], "reject-first") == 0) {
+        if (LoadLibraryA(argv[3]) || GetLastError() != ERROR_DLL_INIT_FAILED)
+            return 8;
+    } else if (argc != 2 && argc != 3)
         return 2;
     const int no_tls = argc == 3;
     if (no_tls && strcmp(argv[2], "no-tls") != 0)

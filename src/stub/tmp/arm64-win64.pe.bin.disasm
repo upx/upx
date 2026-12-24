@@ -14,6 +14,24 @@ Disassembly of section PEISDLL1:
   18:   00000000        .inst   0x00000000 ; undefined
                         18: R_AARCH64_PREL32    original_entry
 
+Disassembly of section PEISDLLM:
+
+0000000000000000 <PEISDLLM>:
+   0:   7100043f        cmp     w1, #0x1
+   4:   54000180        b.eq    34 <ucl_nrv2b_decompress_32+0x34>
+   8:   10000149        adr     x9, 30 <PEISDLLM+0x30>
+   c:   b9400129        ldr     w9, [x9]
+  10:   340000c9        cbz     w9, 28 <PEISDLLM+0x28>
+  14:   10000091        adr     x17, 24 <PEISDLLM+0x24>
+  18:   b9800230        ldrsw   x16, [x17]
+  1c:   8b100231        add     x17, x17, x16
+  20:   d61f0220        br      x17
+  24:   00000000        .inst   0x00000000 ; undefined
+                        24: R_AARCH64_PREL32    original_entry
+  28:   52800020        mov     w0, #0x1                        // #1
+  2c:   d65f03c0        ret
+  30:   00000000        .inst   0x00000000 ; undefined
+
 Disassembly of section PEMAIN01:
 
 0000000000000000 <PEMAIN01>:
@@ -168,6 +186,17 @@ Disassembly of section PETLSHAK2:
 0000000000000000 <PETLSHAK2>:
    0:   a8c12be9        ldp     x9, x10, [sp],#16
    4:   b900012a        str     w10, [x9]
+
+Disassembly of section MISA77_DLL_CHECK:
+
+0000000000000000 <MISA77_DLL_CHECK>:
+   0:   340000e0        cbz     w0, 1c <ucl_nrv2b_decompress_32+0x1c>
+   4:   a94153f3        ldp     x19, x20, [sp,#16]
+   8:   a8c27bfd        ldp     x29, x30, [sp],#32
+   c:   a9410fe2        ldp     x2, x3, [sp,#16]
+  10:   a8c207e0        ldp     x0, x1, [sp],#32
+  14:   2a1f03e0        mov     w0, wzr
+  18:   d65f03c0        ret
 
 Disassembly of section PEFILTER:
 
@@ -367,6 +396,14 @@ Disassembly of section PETLSC:
   64:   aa1f03e2        mov     x2, xzr
   68:   94000000        bl      0 <PETLSC>
                         68: R_AARCH64_CALL26    PETLSC2
+
+Disassembly of section MISA77_DLL_READY:
+
+0000000000000000 <MISA77_DLL_READY>:
+   0:   10000009        adr     x9, 0 <MISA77_DLL_READY>
+                        0: R_AARCH64_ADR_PREL_LO21      PEISDLLM+0x30
+   4:   5280002a        mov     w10, #0x1                       // #1
+   8:   b900012a        str     w10, [x9]
 
 Disassembly of section PEDOJUMP:
 

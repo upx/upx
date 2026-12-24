@@ -45,7 +45,8 @@ int main(int argc, char **argv) {
         std::strcmp(mode, "tls-index") != 0 && std::strcmp(mode, "zero-sections") != 0 &&
         std::strcmp(mode, "unordered") != 0 && std::strcmp(mode, "wrap-rva") != 0 &&
         std::strcmp(mode, "overlay") != 0 && std::strcmp(mode, "guard-cf") != 0 &&
-        std::strcmp(mode, "cet") != 0 && std::strcmp(mode, "wince") != 0)
+        std::strcmp(mode, "cet") != 0 && std::strcmp(mode, "wince") != 0 &&
+        std::strcmp(mode, "misa77-failure") != 0)
         return fail("unknown fixture mode");
     std::ifstream input(argv[1], std::ios::binary | std::ios::ate);
     const std::streamoff size = input.tellg();
@@ -89,6 +90,35 @@ int main(int argc, char **argv) {
         optional_offset + (magic == IMAGE_NT_OPTIONAL_HDR64_MAGIC
                                ? offsetof(IMAGE_OPTIONAL_HEADER64, DataDirectory)
                                : offsetof(IMAGE_OPTIONAL_HEADER32, DataDirectory));
+    if (std::strcmp(mode, "misa77-failure") == 0) {
+        DWORD entry_rva = 0;
+        if (header.Machine != IMAGE_FILE_MACHINE_ARM64 ||
+            !(header.Characteristics & IMAGE_FILE_DLL) || magic != IMAGE_NT_OPTIONAL_HDR64_MAGIC ||
+            !read_struct(bytes,
+                         optional_offset + offsetof(IMAGE_OPTIONAL_HEADER64, AddressOfEntryPoint),
+                         entry_rva))
+            return fail("expected a packed ARM64 DLL");
+        const size_t entry = rva_to_offset(sections, entry_rva);
+        if (!entry)
+            return fail("cannot locate packed entry point");
+        // MISA77_ARGS: LDVAL x4, misa77_wrkmem, then add x4, x19, x4 and bl to the decoder.
+        const DWORD load_workmem[] = {0x10000091, 0xb9400230, 0x93407e04, 0x14000002};
+        size_t call = 0;
+        DWORD code[7];
+        for (size_t i = entry; read_struct(bytes, i, code); i += sizeof(DWORD)) {
+            if (std::memcmp(code, load_workmem, sizeof(load_workmem)) != 0 ||
+                code[5] != 0x8b040264 || (code[6] & 0xfc000000) != 0x94000000)
+                continue;
+            if (call)
+                return fail("ambiguous Misa77 decoder call");
+            call = i + 6 * sizeof(DWORD);
+        }
+        if (!call)
+            return fail("cannot locate Misa77 decoder call");
+        const DWORD force_error = 0x52800020; // mov w0, #1
+        std::memcpy(bytes.data() + call, &force_error, sizeof(force_error));
+        return write_fixture(argv[2], bytes);
+    }
     if (std::strcmp(mode, "zero-sections") == 0) {
         header.NumberOfSections = 0;
         std::memcpy(bytes.data() + header_offset, &header, sizeof(header));

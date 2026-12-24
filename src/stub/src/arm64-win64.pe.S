@@ -89,6 +89,21 @@ section PEISDLL1
         JMPADDR original_entry
 .Lprocess_attach:
 
+section PEISDLLM
+        cmp     w1, #1                           // DLL_PROCESS_ATTACH
+        b.eq    .Lmisa_attach
+        adr     x9, .Lmisa_ready
+        ldr     w9, [x9]
+        cbz     w9, .Lmisa_not_ready
+        JMPADDR original_entry
+.Lmisa_not_ready:
+        // Windows also calls DLL_PROCESS_DETACH after a rejected attach.
+        mov     w0, #1
+        ret
+.Lmisa_ready:
+        .word   0
+.Lmisa_attach:
+
 section PEMAIN01
 //#if UPX_VERSION_HEX >= 0x060000
         stp     x0, x1, [sp, #-4*NBPW]!  // save in-reg arss
@@ -184,6 +199,18 @@ section PEMAIN10
 section PETLSHAK2                               // restore the TLS index
         ldp     x9, x10, [sp], #16
         str     w10, [x9]
+
+section MISA77_DLL_CHECK                        // w0 != 0: decoder failed
+        cbz     w0, .Lmisa_dll_ok
+        ldp     x19, x20, [sp, #16]
+        ldp     x29, x30, [sp], #32
+//#if UPX_VERSION_HEX >= 0x060000
+        ldp     x2, x3, [sp,  #2*NBPW]  // restore in-reg args
+        ldp     x0, x1, [sp], #4*NBPW
+//#endif
+        mov     w0, wzr                         // FALSE: reject DLL_PROCESS_ATTACH
+        ret
+.Lmisa_dll_ok:
 
 // =============
 // ============= FILTER
@@ -323,6 +350,10 @@ section PETLSC
 // ============= JUMP TO ORIGINAL ENTRY POINT
 // =============
 
+section MISA77_DLL_READY
+        adr     x9, .Lmisa_ready
+        mov     w10, #1
+        str     w10, [x9]
 section PEDOJUMP
         ldp     x19, x20, [sp, #16]
         ldp     x29, x30, [sp], #32
