@@ -443,8 +443,11 @@ set(t upx_vendor_misa77)
 target_include_directories(${t} PRIVATE vendor/misa77/include vendor/misa77/src)
 upx_compile_target_debug_with_O2(${t})
 upx_sanitize_target(${t})
-# vendor code: warnings, but not as errors
-target_compile_options(${t} PRIVATE -Wall)
+if(MSVC_FRONTEND)
+    target_compile_options(${t} PRIVATE ${warn_WN} ${warn_WX})
+elseif(GNU_FRONTEND)
+    target_compile_options(${t} PRIVATE ${warn_Wall} -Wno-cast-align -Wno-shadow ${warn_Werror})
+endif()
 upx_add_target_extra_compile_options(${t} UPX_CONFIG_EXTRA_COMPILE_OPTIONS_MISA77)
 endif() # UPX_CONFIG_DISABLE_MISA77
 
