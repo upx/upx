@@ -75,6 +75,13 @@ protected:
     virtual void unpack(OutputFile *fo) override;
     unsigned old_data_off, old_data_len;  // un_shlib
 
+    // If the program header table is not contiguous with the ELF header
+    // (e.g. a BOLT-optimized binary relocates it into a new PT_LOAD),
+    // rewrite the in-memory file image so that the phdr table lies
+    // immediately after the Ehdr, moving any overlapped content into the
+    // freed space. Then reopen fi on a temporary copy of the image.
+    void reopenOnRelocatedImage();
+
     virtual upx_uint64_t elf_unsigned_dynamic(unsigned) const = 0;
     static unsigned elf_hash(char const *) /*const*/;
     static unsigned gnu_hash(char const *) /*const*/;
@@ -145,6 +152,7 @@ public:
 protected:
     virtual void PackLinuxElf32help1(InputFile *f);
     virtual int checkEhdr(Elf32_Ehdr const *ehdr) const;
+    bool relocatePhdrTable();  // returns true if relocation was done
     virtual bool canPackOSABI(Elf32_Ehdr const *);
     virtual tribool canPack() override;
     virtual tribool canUnpack() override; // bool, except -1: format known, but not packed
@@ -323,6 +331,7 @@ public:
 protected:
     virtual void PackLinuxElf64help1(InputFile *f);
     virtual int checkEhdr(Elf64_Ehdr const *ehdr) const;
+    bool relocatePhdrTable();  // returns true if relocation was done
     virtual tribool canPack() override;
     virtual tribool canUnpack() override; // bool, except -1: format known, but not packed
 

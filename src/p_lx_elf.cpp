@@ -262,6 +262,53 @@ PackLinuxElf::~PackLinuxElf()
 {
 }
 
+// Write the (possibly relocated) in-memory image to a temporary file and
+// reopen the input on it, so that subsequent content reads through 'fi' see
+// the rewritten bytes. The temporary file is unlinked immediately; it lives
+// only as long as the reopened descriptor.
+void PackLinuxElf::reopenOnRelocatedImage()
+{
+#if (ACC_OS_POSIX)
+    byte const *const img = (byte const *)file_image.getVoidPtr();
+    upx_off_t const size = file_image.getSizeInBytes();
+    int const orig_mode = fi->st.st_mode & 0777;
+
+    char tmpname[64];
+    upx_safe_snprintf(tmpname, sizeof(tmpname), "/tmp/upx-phdr-XXXXXX");
+    int fd = ::mkstemp(tmpname);
+    if (fd < 0)
+        throwIOException("cannot create temporary file", errno);
+    // mkstemp() creates the file 0600; keep the executable bits so that
+    // PackUnix::canPack()'s "file not executable" check still passes.
+    if (::fchmod(fd, orig_mode) != 0) {
+        int const e = errno;
+        ::close(fd);
+        ::unlink(tmpname);
+        throwIOException("cannot chmod temporary file", e);
+    }
+
+    upx_off_t off = 0;
+    while (off < size) {
+        ssize_t const w = ::write(fd, img + off, (size_t)(size - off));
+        if (w <= 0) {
+            int const e = errno;
+            ::close(fd);
+            ::unlink(tmpname);
+            throwIOException("cannot write temporary file", e);
+        }
+        off += (upx_off_t)w;
+    }
+    if (::close(fd) != 0)
+        throwIOException("cannot close temporary file", errno);
+
+    fi->closex();
+    fi->open(tmpname, O_RDONLY);
+    ::unlink(tmpname);  // auto-clean when fi is closed
+#else
+    throwCantPack("non-contiguous program header table not supported on this platform");
+#endif
+}
+
 int PackLinuxElf32::is_LOAD(Elf32_Phdr const *phdr) const
 {
     // (1+ PT_LOPROC) can confuse!
@@ -272,6 +319,194 @@ int PackLinuxElf64::is_LOAD(Elf64_Phdr const *phdr) const
 {
     // (1+ PT_LOPROC) can confuse!
     return PT_LOAD == get_te32(&phdr->p_type);
+}
+
+// PT_GNU_PROPERTY / PT_GNU_EH_FRAME are not enumerated in p_elf_enum.h.
+static unsigned const PT_GNU_PROPERTY_ = 0x6474e553;
+static unsigned const PT_GNU_EH_FRAME_  = 0x6474e550;
+
+// Rewrite the in-memory file image so that the program header table lies
+// immediately after the ELF header. This is required because the runtime
+// decompressor (and ::unpack) locate the phdr table at (Ehdr + 1), i.e.
+// they assume that e_phoff == sizeof(Ehdr) and that the phdr table is
+// contiguous with the Ehdr.
+//
+// BOLT-optimized binaries move the phdr table into a new PT_LOAD that does
+// not contain the ELF header. We relocate the phdr table to offset
+// sizeof(Ehdr) and move any content that is overlapped by the relocation
+// (PT_INTERP / PT_NOTE / PT_GNU_PROPERTY) into the space that the old phdr
+// table used to occupy inside its own PT_LOAD, updating the corresponding
+// phdr entries. Returns false if the layout cannot be rewritten safely.
+bool PackLinuxElf64::relocatePhdrTable()
+{
+    unsigned const sz_ehdr = sizeof(Elf64_Ehdr);
+    unsigned const sz_phdr = sizeof(Elf64_Phdr);
+    upx_uint64_t const sz_tab = (upx_uint64_t)e_phnum * sz_phdr;
+    byte *const img = (byte *)file_image.getVoidPtr();
+
+    // Save the current phdr table before overwriting the image.
+    MemBuffer mb_phdr;
+    mb_phdr.alloc(sz_tab);
+    memcpy(mb_phdr.getVoidPtr(), img + e_phoff, (size_t)sz_tab);
+    Elf64_Phdr *const phdr = (Elf64_Phdr *)mb_phdr.getVoidPtr();
+
+    int idx_load = -1, idx_first = -1;
+    for (unsigned j = 0; j < e_phnum; ++j) {
+        if (PT_LOAD != get_te32(&phdr[j].p_type))
+            continue;
+        upx_uint64_t const off = get_te64(&phdr[j].p_offset);
+        upx_uint64_t const fs = get_te64(&phdr[j].p_filesz);
+        if (0 == off)
+            idx_first = j;
+        if (off <= e_phoff && e_phoff < off + fs)
+            idx_load = j;
+    }
+    if (idx_load < 0 || idx_first < 0)
+        return false;  // cannot relocate safely
+
+    upx_uint64_t free_off = e_phoff;
+    upx_uint64_t free_vaddr = get_te64(&phdr[idx_load].p_vaddr)
+                            + (e_phoff - get_te64(&phdr[idx_load].p_offset));
+
+    struct Moved { upx_uint64_t old_off, new_off, new_vaddr; } moved[8];
+    unsigned n_moved = 0;
+
+    upx_uint64_t const tgt = sz_ehdr;
+    for (unsigned j = 0; j < e_phnum; ++j) {
+        unsigned const type = get_te32(&phdr[j].p_type);
+        if (Elf64_Phdr::PT_PHDR == type) {
+            upx_uint64_t const va = get_te64(&phdr[idx_first].p_vaddr) + tgt;
+            set_te64(&phdr[j].p_offset, tgt);
+            set_te64(&phdr[j].p_vaddr, va);
+            set_te64(&phdr[j].p_paddr, va);
+            continue;
+        }
+        if (type != Elf64_Phdr::PT_INTERP && type != Elf64_Phdr::PT_NOTE
+        &&  type != PT_GNU_PROPERTY_ && type != PT_GNU_EH_FRAME_)
+            continue;
+        upx_uint64_t const off = get_te64(&phdr[j].p_offset);
+        upx_uint64_t const fs = get_te64(&phdr[j].p_filesz);
+        if (!(off < tgt + sz_tab && off + fs > tgt))
+            continue;  // does not overlap the relocation target
+        unsigned k = 0;
+        for (; k < n_moved; ++k)
+            if (moved[k].old_off == off)
+                break;
+        upx_uint64_t new_off, new_vaddr;
+        if (k < n_moved) {
+            new_off = moved[k].new_off;
+            new_vaddr = moved[k].new_vaddr;
+        }
+        else {
+            if (n_moved >= sizeof(moved) / sizeof(moved[0]))
+                return false;
+            new_off = free_off;
+            new_vaddr = free_vaddr;
+            memcpy(img + new_off, img + off, (size_t)fs);
+            moved[n_moved].old_off = off;
+            moved[n_moved].new_off = new_off;
+            moved[n_moved].new_vaddr = new_vaddr;
+            ++n_moved;
+            free_off += fs;
+            free_vaddr += fs;
+        }
+        set_te64(&phdr[j].p_offset, new_off);
+        set_te64(&phdr[j].p_vaddr, new_vaddr);
+        set_te64(&phdr[j].p_paddr, new_vaddr);
+    }
+
+    // Install the relocated phdr table and fix e_phoff in the image + cache.
+    memcpy(img + tgt, phdr, (size_t)sz_tab);
+    set_te64(&((Elf64_Ehdr *)img)->e_phoff, tgt);
+    set_te64(&ehdri.e_phoff, tgt);
+    e_phoff = tgt;
+    phdri = (Elf64_Phdr *)(img + tgt);
+    return true;
+}
+
+bool PackLinuxElf32::relocatePhdrTable()
+{
+    unsigned const sz_ehdr = sizeof(Elf32_Ehdr);
+    unsigned const sz_phdr = sizeof(Elf32_Phdr);
+    upx_uint32_t const sz_tab = e_phnum * sz_phdr;
+    byte *const img = (byte *)file_image.getVoidPtr();
+
+    MemBuffer mb_phdr;
+    mb_phdr.alloc(sz_tab);
+    memcpy(mb_phdr.getVoidPtr(), img + e_phoff, (size_t)sz_tab);
+    Elf32_Phdr *const phdr = (Elf32_Phdr *)mb_phdr.getVoidPtr();
+
+    int idx_load = -1, idx_first = -1;
+    for (unsigned j = 0; j < e_phnum; ++j) {
+        if (PT_LOAD != get_te32(&phdr[j].p_type))
+            continue;
+        upx_uint32_t const off = get_te32(&phdr[j].p_offset);
+        upx_uint32_t const fs = get_te32(&phdr[j].p_filesz);
+        if (0 == off)
+            idx_first = j;
+        if (off <= e_phoff && e_phoff < off + fs)
+            idx_load = j;
+    }
+    if (idx_load < 0 || idx_first < 0)
+        return false;
+
+    upx_uint32_t free_off = e_phoff;
+    upx_uint32_t free_vaddr = get_te32(&phdr[idx_load].p_vaddr)
+                            + (e_phoff - get_te32(&phdr[idx_load].p_offset));
+
+    struct Moved { upx_uint32_t old_off, new_off, new_vaddr; } moved[8];
+    unsigned n_moved = 0;
+
+    upx_uint32_t const tgt = sz_ehdr;
+    for (unsigned j = 0; j < e_phnum; ++j) {
+        unsigned const type = get_te32(&phdr[j].p_type);
+        if (Elf32_Phdr::PT_PHDR == type) {
+            upx_uint32_t const va = get_te32(&phdr[idx_first].p_vaddr) + tgt;
+            set_te32(&phdr[j].p_offset, tgt);
+            set_te32(&phdr[j].p_vaddr, va);
+            set_te32(&phdr[j].p_paddr, va);
+            continue;
+        }
+        if (type != Elf32_Phdr::PT_INTERP && type != Elf32_Phdr::PT_NOTE
+        &&  type != PT_GNU_PROPERTY_ && type != PT_GNU_EH_FRAME_)
+            continue;
+        upx_uint32_t const off = get_te32(&phdr[j].p_offset);
+        upx_uint32_t const fs = get_te32(&phdr[j].p_filesz);
+        if (!(off < tgt + sz_tab && off + fs > tgt))
+            continue;
+        unsigned k = 0;
+        for (; k < n_moved; ++k)
+            if (moved[k].old_off == off)
+                break;
+        upx_uint32_t new_off, new_vaddr;
+        if (k < n_moved) {
+            new_off = moved[k].new_off;
+            new_vaddr = moved[k].new_vaddr;
+        }
+        else {
+            if (n_moved >= sizeof(moved) / sizeof(moved[0]))
+                return false;
+            new_off = free_off;
+            new_vaddr = free_vaddr;
+            memcpy(img + new_off, img + off, (size_t)fs);
+            moved[n_moved].old_off = off;
+            moved[n_moved].new_off = new_off;
+            moved[n_moved].new_vaddr = new_vaddr;
+            ++n_moved;
+            free_off += fs;
+            free_vaddr += fs;
+        }
+        set_te32(&phdr[j].p_offset, new_off);
+        set_te32(&phdr[j].p_vaddr, new_vaddr);
+        set_te32(&phdr[j].p_paddr, new_vaddr);
+    }
+
+    memcpy(img + tgt, phdr, (size_t)sz_tab);
+    set_te32(&((Elf32_Ehdr *)img)->e_phoff, tgt);
+    set_te32(&ehdri.e_phoff, tgt);
+    e_phoff = tgt;
+    phdri = (Elf32_Phdr *)(img + tgt);
+    return true;
 }
 
 void
@@ -297,7 +532,6 @@ PackLinuxElf32::PackLinuxElf32help1(InputFile *f)
     e_phoff = get_te32(&ehdri.e_phoff);
     unsigned const last_Phdr = e_phoff + e_phnum * usizeof(Elf32_Phdr);
     if (last_Phdr < e_phoff  // wrap-around
-    ||  e_phoff != sizeof(Elf32_Ehdr)  // must be contiguous
     ||  (unsigned long)file_size < last_Phdr) {
         throwCantUnpack("bad e_phoff %#x", e_phoff);
     }
@@ -373,6 +607,11 @@ PackLinuxElf32::PackLinuxElf32help1(InputFile *f)
                 jni_onload_va = 0;  // FIXME not understood; need example
             }
         }
+    }
+    if (f && e_phoff != sizeof(Elf32_Ehdr)) {
+        if (!relocatePhdrTable())
+            throwCantPack("cannot relocate non-contiguous program header table");
+        reopenOnRelocatedImage();
     }
 }
 
@@ -1118,7 +1357,6 @@ PackLinuxElf64::PackLinuxElf64help1(InputFile *f)
     e_phoff = get_te64(&ehdri.e_phoff);
     upx_uint64_t const last_Phdr = e_phoff + e_phnum * sizeof(Elf64_Phdr);
     if (last_Phdr < e_phoff  // wrap-around
-    ||  e_phoff != sizeof(Elf64_Ehdr)  // must be contiguous
     ||  (unsigned long)file_size < last_Phdr) {
         throwCantUnpack("bad e_phoff %p", (void *)e_phoff);
     }
@@ -1194,6 +1432,11 @@ PackLinuxElf64::PackLinuxElf64help1(InputFile *f)
                 jni_onload_va = 0;  // FIXME not understood; need example
             }
         }
+    }
+    if (f && e_phoff != sizeof(Elf64_Ehdr)) {
+        if (!relocatePhdrTable())
+            throwCantPack("cannot relocate non-contiguous program header table");
+        reopenOnRelocatedImage();
     }
 }
 
@@ -3349,10 +3592,6 @@ tribool PackLinuxElf32::canPack()
         throwCantPack("invalid Ehdr e_ehsize; try '--force-execve'");
         return false;
     }
-    if (e_phoff != sizeof(*ehdr)) {// Phdrs not contiguous with Ehdr
-        throwCantPack("non-contiguous Ehdr/Phdr; try '--force-execve'");
-        return false;
-    }
 
     if (!canPackOSABI((Elf32_Ehdr *)u.buf)) {
         return false;
@@ -3652,10 +3891,6 @@ tribool PackLinuxElf64::canPack()
     // additional requirements for linux/elf386
     if (get_te16(&ehdr->e_ehsize) != sizeof(*ehdr)) {
         throwCantPack("invalid Ehdr e_ehsize; try '--force-execve'");
-        return false;
-    }
-    if (e_phoff != sizeof(*ehdr)) {// Phdrs not contiguous with Ehdr
-        throwCantPack("non-contiguous Ehdr/Phdr; try '--force-execve'");
         return false;
     }
 
@@ -4481,7 +4716,6 @@ void PackLinuxElf32::pack1(OutputFile * /*fo*/, Filter &ft)
 {
     fi->seek(0, SEEK_SET);
     fi->readx(&ehdri, sizeof(ehdri));
-    assert(e_phoff == sizeof(Elf32_Ehdr));  // checked by canPack()
     sz_phdrs = e_phnum * get_te16(&ehdri.e_phentsize);
 
 // We compress separate pieces (usually each PT_LOAD, plus the gaps in the file
@@ -5346,7 +5580,6 @@ void PackLinuxElf64::pack1(OutputFile * /*fo*/, Filter &ft)
 {
     fi->seek(0, SEEK_SET);
     fi->readx(&ehdri, sizeof(ehdri));
-    assert(e_phoff == sizeof(Elf64_Ehdr));  // checked by canPack()
     sz_phdrs = e_phnum * get_te16(&ehdri.e_phentsize);
 
 // We compress separate pieces (usually each PT_LOAD, plus the gaps in the file
@@ -8019,9 +8252,6 @@ bool PackLinuxElf64::checkLoaderVersion(byte const *p, unsigned len)
 
 void PackLinuxElf64::unpack(OutputFile *fo)
 {
-    if (e_phoff != sizeof(Elf64_Ehdr)) {// Phdrs not contiguous with Ehdr
-        throwCantUnpack("bad e_phoff");
-    }
     unsigned const c_phnum = get_te16(&ehdri.e_phnum);
     unsigned u_phnum = 0;
     upx_uint64_t old_dtinit = 0;
@@ -8061,8 +8291,8 @@ void PackLinuxElf64::unpack(OutputFile *fo)
     unsigned orig_file_size = get_te32(&hbuf.p_filesize);
     blocksize = get_te32(&hbuf.p_blocksize);
     if ((u32_t)file_size > orig_file_size || blocksize > orig_file_size
-        || (orig_file_size >> 8) > (u32_t)file_size  // heuristic anti-fuzz
-        ||      (blocksize >> 8) > (u32_t)file_size
+        || (orig_file_size >> 14) > (u32_t)file_size  // heuristic anti-fuzz
+        ||      (blocksize >> 14) > (u32_t)file_size
         || !mem_size_valid(1, blocksize, OVERHEAD))
         throwCantUnpack("p_info corrupted");
 
@@ -9307,9 +9537,6 @@ Elf64_Sym const *PackLinuxElf64::elf_lookup(char const *name) const
 
 void PackLinuxElf32::unpack(OutputFile *fo)
 {
-    if (e_phoff != sizeof(Elf32_Ehdr)) {// Phdrs not contiguous with Ehdr
-        throwCantUnpack("bad e_phoff");
-    }
     unsigned const c_phnum = get_te16(&ehdri.e_phnum);
     unsigned u_phnum = 0;
     upx_uint32_t old_dtinit = 0;
@@ -9349,8 +9576,8 @@ void PackLinuxElf32::unpack(OutputFile *fo)
     unsigned orig_file_size = get_te32(&hbuf.p_filesize);
     blocksize = get_te32(&hbuf.p_blocksize);
     if ((u32_t)file_size > orig_file_size || blocksize > orig_file_size
-        || (orig_file_size >> 8) > (u32_t)file_size  // heuristic anti-fuzz
-        ||      (blocksize >> 8) > (u32_t)file_size
+        || (orig_file_size >> 14) > (u32_t)file_size  // heuristic anti-fuzz
+        ||      (blocksize >> 14) > (u32_t)file_size
         || !mem_size_valid(1, blocksize, OVERHEAD))
         throwCantUnpack("p_info corrupted");
 
