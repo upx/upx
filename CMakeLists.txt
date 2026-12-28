@@ -268,8 +268,7 @@ endif()
 # internal settings; these may change in a future versions
 set(UPX_CONFIG_DISABLE_THREADS ON) # multithreading is currently not used; maybe in UPX version 6
 set(UPX_CONFIG_DISABLE_BZIP2 ON)   # bzip2 is currently not used; we might need it to decompress linux kernels
-# zstd: --zstd method for amd64/arm64 linux ELF and win64 PE; ON builds without it,
-# like the MSVC "build by hand" CI job (-DWITH_ZSTD=0)
+# zstd: --zstd method for amd64/arm64 linux ELF and win64 PE
 option(UPX_CONFIG_DISABLE_ZSTD "Do not build with zstd." OFF)
 # misa77: --misa77 method for amd64/arm64 linux ELF and win64 PE. Its compressor in
 # vendor/misa77 needs a 64-bit little-endian host, C++20 and gcc or clang; without them
@@ -443,8 +442,11 @@ set(t upx_vendor_misa77)
 target_include_directories(${t} PRIVATE vendor/misa77/include vendor/misa77/src)
 upx_compile_target_debug_with_O2(${t})
 upx_sanitize_target(${t})
-# vendor code: warnings, but not as errors
-target_compile_options(${t} PRIVATE -Wall)
+if(MSVC_FRONTEND)
+    target_compile_options(${t} PRIVATE -EHsc ${warn_WN} -wd4456 ${warn_WX})
+elseif(GNU_FRONTEND)
+    target_compile_options(${t} PRIVATE ${warn_Wall} -Wno-cast-align -Wno-shadow ${warn_Werror})
+endif()
 upx_add_target_extra_compile_options(${t} UPX_CONFIG_EXTRA_COMPILE_OPTIONS_MISA77)
 endif() # UPX_CONFIG_DISABLE_MISA77
 
