@@ -207,21 +207,3 @@ a8fb32cc97306c26d2ee74de1f1e133f41b739f6b6ee9a9c63efeca81da0a537 *powerpc-linux.
 38b2cb653e0eeb749658992c23d1bfecfeb851e12c5b668f5fba19f0a4606421 *powerpc64le-linux.elf/upx-3.95
 "
 ########## end .sha256sums.recreate
-
-# Builds with zstd (listed by "upx --version") also try --zstd with
-# --all-methods, and it wins for some files. Only those lines are listed
-# here: upx_testsuite_1.sh replaces them in the variable without __zstd.
-# Not part of the block above, so recreate that with a build without zstd.
-expected_sha256sums__t170_compress_all_methods_no_lzma_5_no_filter__zstd="\
-e39eb0585611a651716568c7cf377f6445436f2fe116226cee60448df5a81eb9 *amd64-linux.elf/upx-3.91
-088b34840ec07bdd551a4de3afdf821f71e0f3cd0314a7fc7ecb9418d97ad089 *amd64-linux.elf/upx-3.95
-dba21383e87785b2560f18f2d7dd0b1ddb9440bb0ea37d5f75dbccfd714d1067 *amd64-win64.pe/upx-3.95.exe
-800db169f689cf69127723296b96ce9462455b85489d3bc0a6e9fd5659f0c330 *arm64-linux.elf/upx-3.95
-"
-
-# Builds with misa77 also try --misa77 with --all-methods; applied after the
-# __zstd lines above, so these replace both.
-expected_sha256sums__t170_compress_all_methods_no_lzma_5_no_filter__misa77="\
-ca608985936428a4663008f33837429635f6ad54393d18f8d20cc32874b18e62 *amd64-linux.elf/upx-3.91
-2ea8a6ce61b6e9d25a97a74a09913a42098b236e184b87ee65731fb8dc61b53d *arm64-linux.elf/upx-3.95
-"
