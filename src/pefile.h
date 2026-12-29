@@ -461,6 +461,9 @@ protected:
         upx_rleaf *current = nullptr;
         unsigned dsize = 0;
         unsigned ssize = 0;
+        // Remaining node budget for check()/convert(); see init().
+        unsigned check_nodes_left = 0;
+        unsigned convert_nodes_left = 0;
 
         const byte *ibufstart = nullptr;
         const byte *ibufend = nullptr;
@@ -476,9 +479,9 @@ protected:
 
     public:
         explicit Resource(const byte *ibufstart, const byte *ibufen);
-        explicit Resource(const byte *p, const byte *ibufstart, const byte *ibufend);
+        explicit Resource(const byte *p, const byte *ibufstart, const byte *ibufend, unsigned size);
         ~Resource() noexcept;
-        void init(const byte *);
+        void init(const byte *, unsigned size);
 
         unsigned dirsize() const;
         bool next();

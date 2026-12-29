@@ -1730,11 +1730,12 @@ PeFile::Resource::Resource(const byte *ibufstart_, const byte *ibufend_) : root(
     ibufend = ibufend_;
 }
 
-PeFile::Resource::Resource(const byte *p, const byte *ibufstart_, const byte *ibufend_) {
+PeFile::Resource::Resource(const byte *p, const byte *ibufstart_, const byte *ibufend_,
+                           unsigned size) {
     ibufstart = ibufstart_;
     ibufend = ibufend_;
     newstart = nullptr;
-    init(p);
+    init(p, size);
 }
 
 PeFile::Resource::~Resource() noexcept {
@@ -1775,7 +1776,17 @@ const byte *PeFile::Resource::nname() const { return current->parent->name; }
     const byte *nlang() const {return current->name;}
 */
 
-void PeFile::Resource::init(const byte *res) {
+void PeFile::Resource::init(const byte *res, unsigned size) {
+    // Bound the expanded node count by the on-disk resource size. In a
+    // resource tree without shared subdirectories every node except the
+    // root is described by an 8-byte directory entry inside the resource
+    // section, so the node count is at most size/8 + 1. Entries may,
+    // however, point at the same subdirectory again and again; without a
+    // budget a few kilobytes of shared directories expand to a cubic
+    // number of converted nodes (root x type x name x language).
+    // size/4 + 64 keeps generous headroom for legitimately shared
+    // subdirectories while keeping the expansion linear in the input.
+    check_nodes_left = convert_nodes_left = size / 4 + 64;
     COMPILE_TIME_ASSERT(sizeof(res_dir_entry) == 8)
     COMPILE_TIME_ASSERT(sizeof(res_dir) == 16 + 8)
     COMPILE_TIME_ASSERT(sizeof(res_data) == 16)
@@ -1791,6 +1802,8 @@ void PeFile::Resource::init(const byte *res) {
 }
 
 void PeFile::Resource::check(const res_dir *node, unsigned level) {
+    if (check_nodes_left-- == 0)
+        throwCantPack("too many resources");
     ibufcheck(node, sizeof(*node));
     int ic = node->identr + node->namedentr;
     if (ic == 0)
@@ -1811,6 +1824,8 @@ void PeFile::Resource::ibufcheck(const void *m, unsigned siz) {
 
 PeFile::Resource::upx_rnode *PeFile::Resource::convert(const void *rnode, upx_rnode *parent,
                                                        unsigned level) {
+    if (convert_nodes_left-- == 0)
+        throwCantPack("too many resources");
     if (level == 3) {
         const res_data *node = ACC_STATIC_CAST(const res_data *, rnode);
         ibufcheck(node, sizeof(*node));
@@ -2058,7 +2073,7 @@ void PeFile::processResources(Resource *res) {
             opt->win32_pe.compress_rt[RT_STRING] = false;
     }
 
-    res->init(ibuf.subref("bad res %#x", vaddr, 1));
+    res->init(ibuf.subref("bad res %#x", vaddr, 1), IDSIZE(PEDIR_RESOURCE));
 
     for (soresources = res->dirsize(); res->next(); soresources += 4 + res->size())
         ;
@@ -3126,7 +3141,7 @@ void PeFile::rebuildResources(SPAN_S(byte) & extra_info, unsigned lastvaddr) {
     // INFO: use VPtr for "virtual pointer" pointing before a buffer
     //// const byte *const r = ibuf.raw_bytes(0) - lastvaddr;
     const VPtr<const byte> r{ibuf, lastvaddr};
-    Resource res(raw_bytes(r + vaddr, 0), ibuf, ibuf + ibuf.getSize());
+    Resource res(raw_bytes(r + vaddr, 0), ibuf, ibuf + ibuf.getSize(), IDSIZE(PEDIR_RESOURCE));
     while (res.next())
         if (res.offs() > vaddr) {
             ICHECK(r + (res.offs() - 4), 4);
